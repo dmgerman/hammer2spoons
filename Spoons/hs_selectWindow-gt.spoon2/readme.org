@@ -118,7 +118,9 @@ selected window and brings its application forward.
 Only standard windows are listed, so panels, sheets and other auxiliary windows are omitted.
 Windows of the applications in =config.skipApplications= are never listed. Hammerspoon 2's own
 windows, such as its Console, are listed with a build of Hammerspoon 2 later than 1.0.0 Beta 4;
-earlier builds do not report them.
+earlier builds do not report them. The windows of an application that does not answer the
+Accessibility API, such as one that is busy or hung, are left out, so that the chooser does not
+wait for it; the console names the application.
 
 While the chooser is open, two keys control the thumbnail. =Tab= turns it on or off, and
 =Shift+Tab= takes a new snapshot of the selected window. Both keys can be changed; see

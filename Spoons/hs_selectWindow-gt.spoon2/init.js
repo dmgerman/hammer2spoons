@@ -190,14 +190,14 @@ function windowDestroyed(window) {
  * updates on every windowFocused event. It is not read from the window: a window of another
  * application can report that it is focused after the focus has left it.
  */
-function recordOf(window, focusedId) {
+function recordOf(window, focusedId, title) {
     const application = window.application
     const screen = window.screen
     return {
         window,
         state: {
             id: window.id,
-            title: window.title || "",
+            title: title || "",
             application: application ? (application.name || "") : "",
             bundleID: application ? application.bundleID : null,
             screenName: screen ? screen.name : null,
@@ -219,14 +219,40 @@ function switchable() {
     return filter ? filter.windows("focusedLast") : []
 }
 
+// Milliseconds after which a read that gave nothing is taken as an application that does not
+// answer. A read from an application that answers takes well under a millisecond.
+const UNANSWERED_READ_MS = 200
+
 /**
  * Every switchable window, most recently used first, as `{window, state}` records. The values in
  * `state` are read from each window, so this is called once each time a chooser opens.
+ *
+ * Each read from an application that does not answer waits for the Accessibility timeout, and a
+ * record takes about ten reads: one suspended application kept the chooser from opening for 15 s
+ * (hammer2spoons-rr1.9.1). So the title is read first, and when it gives nothing after more than
+ * UNANSWERED_READ_MS, that window and every other window of its application are left out
+ * unread. hs.windowfilter holds these values without reading them, but does not return them.
  */
 function allRecords() {
     const windows = switchable()
     const focusedId = windows.length ? windows[0].id : null
-    return windows.map((window) => recordOf(window, focusedId))
+    const unanswered = new Set()
+    const records = []
+    for (const window of windows) {
+        const application = window.application
+        const pid = application ? application.pid : null
+        if (pid !== null && unanswered.has(pid)) continue
+        const started = Date.now()
+        const title = window.title
+        if (!title && Date.now() - started > UNANSWERED_READ_MS) {
+            if (pid !== null) unanswered.add(pid)
+            console.log(`[hs_selectWindow-gt] ${application ? application.name : "an application"} ` +
+                "does not answer; its windows are left out")
+            continue
+        }
+        records.push(recordOf(window, focusedId, title))
+    }
+    return records
 }
 
 /**

@@ -21,7 +21,7 @@ module.exports = [
                 showThumbnail: false, thumbnailHeightRatio: 0.4, thumbnailTopRatio: 0.12,
                 thumbnailGap: 12, persistentThumbnailCache: false,
                 thumbnailToggleKey: "tab", thumbnailRefreshKey: "tab",
-                skipApplications: ["Hammerspoon", "Hammerspoon 2"], fullscreenScreenSkip: false
+                skipApplications: [], fullscreenScreenSkip: false
             }
             const wrong = Object.keys(expected)
                 .filter((k) => JSON.stringify(c[k]) !== JSON.stringify(expected[k]))
