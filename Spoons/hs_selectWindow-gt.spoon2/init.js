@@ -82,8 +82,9 @@ const config = {
     thumbnailToggleKey: "tab",
     thumbnailRefreshKey: "tab",       // with shift
 
-    // Windows never offered.
-    skipApplications: ["Hammerspoon", "Hammerspoon 2"],
+    // Names of applications whose windows are never offered. Hammerspoon 2's own windows, such
+    // as the Console, are offered: the user decided on 2026-11-30 to list them.
+    skipApplications: [],
 
     // What happens when the chosen window is on a screen that is showing a fullscreen
     // window. When false, macOS leaves the fullscreen window's Space and shows the chosen
@@ -156,7 +157,9 @@ function windowfilterRequired() {
  * It accepts every standard window that has a title, including minimized ones and those of
  * hidden applications: a minimized window is exactly what a switcher is for. The title leaves
  * out the untitled windows of menu bar applications, such as NordVPN's. Hammerspoon 2's own
- * windows are never included.
+ * windows are included from Hammerspoon 2 #505 on, which lists them like any other
+ * application's: the Console is offered, while the chooser and the canvases are not, because
+ * their subroles are neither of the two allowed (measured on 2026-11-30).
  *
  * AXDialog is allowed as well as AXStandardWindow, because macOS reports a minimized window's
  * subrole as AXDialog, and hs.windowfilter reads the subrole each time (measured on 2026-11-26).

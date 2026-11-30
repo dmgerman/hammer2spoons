@@ -57,6 +57,28 @@ module.exports = [
         }
     },
     {
+        // Hammerspoon 2 lists its own windows from #505 on; with an older build there are none.
+        name: "Hammerspoon 2's Console is listed, and the chooser itself is not",
+        run: async (t) => {
+            const choosers = choosersCapture(t)
+            const consoleOpen = () => hs.window.allWindows()
+                .some((w) => w.application && w.application.name === "Hammerspoon 2" && w.title === "Console")
+            if (!consoleOpen()) {
+                hs.openConsole()
+                t.cleanup(() => hs.closeConsole())
+                await t.wait(1)
+            }
+            t.assert.ok(consoleOpen(), "the Console did not open")
+            const [a] = await t.windowsOpen(1)
+            await focus(t, a)
+            const chooser = open(t, () => t.spoon.windowSelect())
+            await openWait(t, chooser)
+            const own = choosers[0].rows.filter((r) => String(r.subText).startsWith("Hammerspoon 2"))
+            await key(t, chooser, [], "escape")
+            t.assert.equal(JSON.stringify(own.map((r) => r.text)), JSON.stringify(["Console"]), "the rows of Hammerspoon 2's windows")
+        }
+    },
+    {
         name: "typing part of a title narrows the rows, and Return focuses the selected window",
         run: async (t) => {
             const [a, b, c] = await t.windowsOpen(3)
