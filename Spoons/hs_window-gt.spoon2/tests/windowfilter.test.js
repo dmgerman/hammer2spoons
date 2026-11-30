@@ -68,4 +68,34 @@ module.exports = [
             t.assert.ok(allowed.includes(window.id), "windowAllowed was not emitted")
         }
     },
+    {
+        // stackedFilter's rules. Hidden or minimized, macOS reports the window as an AXDialog;
+        // before Hammerspoon 2 #493 and #501, the filter kept that subrole after the window came
+        // back, and left it out until it moved or changed (Hammerspoon/Hammerspoon2#485).
+        name: "hs.windowfilter lists a standard window again after its application is unhidden, and after it is unminimized",
+        timeout: 30,
+        run: async (t) => {
+            const [window] = await t.windowsOpen(1)
+            const filter = hs.windowfilter.create({ default: { allowRoles: "AXStandardWindow", visible: true, currentSpace: true } })
+            listen(t, filter, ["windowDestroyed"], () => {})
+            const listed = () => filter.windows().some((w) => w.id === window.id)
+            const listedWait = async (wanted, what) => {
+                const started = Date.now()
+                while (listed() !== wanted && Date.now() - started < 3000) await t.wait(0.1)
+                t.assert.equal(listed(), wanted, what)
+            }
+            await focusWait(t, window)
+            await listedWait(true, "listed at first")
+
+            window.application.hide()
+            await listedWait(false, "listed while its application is hidden")
+            window.application.unhide()
+            await listedWait(true, "listed after its application is unhidden")
+
+            window.minimize()
+            await listedWait(false, "listed while minimized")
+            window.unminimize()
+            await listedWait(true, "listed after it is unminimized")
+        }
+    },
 ]
