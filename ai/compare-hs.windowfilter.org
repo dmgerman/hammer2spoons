@@ -421,7 +421,8 @@ Bead hammer2spoons-rr1.5 answered the first two on 2026-11-26, with the tests in
    accepted, with =windowAllowed=, once its title is set. No rescan is needed.
 3. How upstream behaves when an application does not answer was not tested. The maintainer
    told the user that a timeout will likely be added, and bead hammer2spoons-rr1.9 tests it
-   then.
+   then. It was added as =hs.accessibilityTimeout= (#494). See "An application that does not
+   answer" below for the measurements of 2026-11-30.
 
 The port of =hs_selectWindow-gt= (hammer2spoons-rr1.7) found a fourth behaviour. macOS reports
 a minimized window's subrole as =AXDialog=, and as =AXStandardWindow= again once it is
@@ -429,6 +430,35 @@ restored. =hs.windowfilter= reads the subrole each time it reads a window, so a 
 =allowRoles: "AXStandardWindow"= leaves out every minimized window. =hs_windowfilter-gt= kept a
 window standard once it had been reported standard. =hs_selectWindow-gt= therefore allows
 =AXDialog= as well, and the upstream issue draft (hammer2spoons-rr1.8) reports it.
+
+** An application that does not answer (measured 2026-11-30)
+
+Measured by =Spoons/hs_selectWindow-gt.spoon2/tests/unresponsive.test.js= (bead
+hammer2spoons-rr1.9), with Hammerspoon 2 main at =666c76ce= and the user's windows open. One test
+window's process is suspended with =kill -STOP=, so it answers no Accessibility request.
+
+| Measurement                                        | Default timeout | =hs.accessibilityTimeout = 1= |
+|----------------------------------------------------+-----------------+-------------------------------|
+| =filter.windows()=                                 | 0 ms            | 1 ms                          |
+| =title= of the suspended window's =HSWindow=       | 1,501 ms (null) | 1,001 ms (null)               |
+| =hs.window.forID()= of the suspended window        | 2,264 ms (null) | 763 ms (null)                 |
+| =hs_selectWindow-gt='s =windowSelect()=, to its prompt | 15,101 ms   | 10,101 ms                     |
+
+What they mean:
+
+1. =windows()= answers from what the tracker holds, so one application that does not answer
+   does not delay it.
+2. A property read from a window of that application waits for the timeout and then gives null.
+   With the default timeout the wait was 1.5 s, not the 6 s the documentation gives as the
+   macOS default; the reason was not looked for.
+3. =forID()= asks the application for the window, so it also waits, and then reports the window
+   as not found.
+4. =windowSelect()= blocks Hammerspoon 2 for 15 s with the default timeout, and 10 s with a 1 s
+   timeout: =recordOf()= reads about ten values of each window, and each read of the suspended
+   window waits the full timeout. A shorter timeout shortens each wait but not their number.
+   What is needed is that =hs_selectWindow-gt= stops reading a window, or every window of its
+   application, after the first read that times out; or the tracker's state for each window
+   ("A window's state without an Accessibility call" above), which needs no read at all.
 
 * Possible next beads
 
