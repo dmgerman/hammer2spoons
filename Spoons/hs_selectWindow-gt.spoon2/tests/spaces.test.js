@@ -182,6 +182,41 @@ module.exports = [
         }
     },
     {
+        // windowToCurrentSpaceBring() looks the window up again with hs.window.forID(), which
+        // found neither of these windows before Hammerspoon 2 #506, so it reported them as no
+        // longer open (Hammerspoon/Hammerspoon2#502).
+        name: "windowToCurrentSpaceSelect brings back a minimized window, and a window of a hidden application",
+        timeout: 40,
+        run: async (t) => {
+            const alerts = t.alertsCapture()
+            const [minimized, hidden, focused] = await t.windowsOpen(3)
+            const bring = async (window, what) => {
+                const chooser = open(t, () => t.spoon.windowToCurrentSpaceSelect())
+                await openWait(t, chooser)
+                await type(t, chooser, window.title)
+                await key(t, chooser, [], "return")
+                const started = Date.now()
+                while (focusedId() !== window.id && Date.now() - started < 5000) await t.wait(0.1)
+                t.assert.equal(focusedId(), window.id, `the focused window, after bringing the ${what}`)
+                t.assert.ok(!alerts.includes("The window is no longer open"), `alerts: ${alerts.join(" | ")}`)
+            }
+
+            minimized.minimize()
+            await t.wait(1)
+            t.assert.ok(hs.window.forID(minimized.id), "forID() of the minimized window")
+            await focus(t, focused)
+            await bring(minimized, "minimized window")
+            t.assert.ok(!minimized.isMinimized, "the window is still minimized")
+
+            await focus(t, focused)
+            hidden.application.hide()
+            await t.wait(1)
+            t.assert.ok(hidden.application.isHidden, "the test windows' application did not hide")
+            t.assert.ok(hs.window.forID(hidden.id), "forID() of the window of the hidden application")
+            await bring(hidden, "window of the hidden application")
+        }
+    },
+    {
         name: "windowToCurrentSpaceSelect refuses a window in fullscreen, and one that closed while the chooser was open, with an alert",
         timeout: 40,
         run: async (t) => {
