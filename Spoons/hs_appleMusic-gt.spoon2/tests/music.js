@@ -37,16 +37,38 @@ const musicRunning = () => hs.application.matchingBundleID(MUSIC_BUNDLE_ID) !== 
 /**
  * Records Music's player state and volume, and puts them back when the test ends: Music plays
  * again if it was playing, and is paused if it was not.
+ *
+ * With `{track: true}` it also records the track playing and the position in it, and returns to
+ * them first, for a test that changes the track. A test that plays another album cannot use it:
+ * Music's scripting cannot go back to a playlist it has left.
  */
-async function musicKeep(t) {
+async function musicKeep(t, options = {}) {
     if (!musicRunning()) return
     const state = await musicAsk("get player state as text")
     const volume = await musicAsk("get sound volume")
+    const name = options.track ? await musicAsk("get name of current track") : null
+    const position = options.track ? Number(await musicAsk("get player position")) : null
     t.cleanup(async () => {
         if (volume !== null && volume !== "") await musicAsk(`set sound volume to ${Number(volume)}`)
-        const now = await musicAsk("get player state as text")
-        if (state === "playing" && now !== "playing") await musicAsk("play")
-        if (state !== "playing" && now === "playing") await musicAsk("pause")
+        if (name !== null) {
+            if (!await trackReturn(name)) console.error(`[hs_appleMusic-gt test] could not return to "${name}"`)
+            else if (Number.isFinite(position)) await musicAsk(`set player position to ${position}`)
+        }
+        // Music can start playing again after a pause sent while it is still changing track or
+        // position, which left it playing on 2026-11-30, so the state is checked until it holds.
+        const wanted = state === "playing" ? "playing" : "paused"
+        const started = Date.now()
+        while (Date.now() - started < 5000) {
+            const now = await musicAsk("get player state as text")
+            if ((wanted === "playing") === (now === "playing")) {
+                await new Promise((r) => hs.timer.doAfter(0.5, r))
+                const later = await musicAsk("get player state as text")
+                if ((wanted === "playing") === (later === "playing")) return
+            }
+            await musicAsk(wanted === "playing" ? "play" : "pause")
+            await new Promise((r) => hs.timer.doAfter(0.3, r))
+        }
+        console.error(`[hs_appleMusic-gt test] Music did not stay ${wanted}`)
     })
 }
 
@@ -140,28 +162,32 @@ function albumAfter(currentAlbum) {
 
 /**
  * Plays again the track called `name` in the current queue, stepping forward first, because after
- * a test skips to another album and back the track is usually ahead, and then back, until Music
- * reports it. A `previous track` only restarts a track that has played a few seconds, so when the
- * name has not changed a second one is sent. The position within the track is not restored:
- * Music's scripting cannot return to it. Resolves to whether the track was found.
+ * a test skips to another album and back, or stops and plays again from the start, the track is
+ * usually ahead, and then back, until Music reports it. Each step waits until the track's name
+ * changes, for at most 2 s. A `previous track` only restarts a track that has played a few
+ * seconds, so when the name has not changed a second one is sent. The position within the track
+ * is not restored here; musicKeep() restores it. Resolves to whether the track was found.
  */
 async function trackReturn(name) {
     const now = () => musicAsk("get name of current track")
-    const settle = () => new Promise((r) => hs.timer.doAfter(0.8, r))
-    for (let i = 0; i < 25; i++) {
-        if (await now() === name) return true
-        await musicAsk("next track")
-        await settle()
+    const step = async (command, before) => {
+        await musicAsk(command)
+        const started = Date.now()
+        while (Date.now() - started < 2000) {
+            await new Promise((r) => hs.timer.doAfter(0.1, r))
+            if (await now() !== before) return
+        }
     }
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 150; i++) {
         const before = await now()
         if (before === name) return true
-        await musicAsk("previous track")
-        await settle()
-        if (await now() === before) {
-            await musicAsk("previous track")
-            await settle()
-        }
+        await step("next track", before)
+    }
+    for (let i = 0; i < 150; i++) {
+        const before = await now()
+        if (before === name) return true
+        await step("previous track", before)
+        if (await now() === before) await step("previous track", before)
     }
     return await now() === name
 }

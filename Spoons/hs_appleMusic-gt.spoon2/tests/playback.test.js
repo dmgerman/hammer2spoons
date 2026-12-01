@@ -1,7 +1,9 @@
 // Tests of playback, the track playing and the volume, as the readme describes them under
 // "Playback", "The track playing" and "Volume". They control the user's Music application, which
 // the user agreed to on 2026-11-23, on whatever Music has loaded: no album page is opened.
-// musicKeep() puts Music's playing or paused state and its volume back after each test.
+// musicKeep() puts back, after each test, the track Music was playing and the position in it,
+// then its volume, and whether it was playing or paused (the user asked on 2026-11-30 that the
+// tests leave Music as they found it).
 //
 // Music's volume is changed only while Music is paused, so that nothing plays loudly. The output
 // device's volume is only set to the value it already has, so the user's speakers never change.
@@ -15,7 +17,7 @@ const { MUSIC_BUNDLE_ID, musicAsk, musicRunning, musicKeep, musicStateWait } = r
 // state, so it is asked again before the test gives up.
 async function needTrack(t) {
     if (!musicRunning()) t.skip("Music is not running")
-    await musicKeep(t)
+    await musicKeep(t, { track: true })
     if (await currentName() !== null) return
     await musicAsk("play")
     const started = Date.now()
@@ -85,6 +87,17 @@ function clipboardProtect(t) {
     })
 }
 
+// Answers every AppleScript sent to Music with `answer(script)`, a promise, until the test ends,
+// instead of sending it. Every other script is passed on.
+function musicAnswer(t, answer) {
+    const original = hs.osascript.applescript
+    const own = Object.prototype.hasOwnProperty.call(hs.osascript, "applescript")
+    hs.osascript.applescript = function (script) {
+        if (String(script).startsWith('tell application "Music"')) return answer(String(script))
+        return original.apply(hs.osascript, arguments)
+    }
+    t.cleanup(() => { if (own) hs.osascript.applescript = original; else delete hs.osascript.applescript })
+}
 
 module.exports = [
     // --- playback ---
@@ -146,6 +159,7 @@ module.exports = [
             const second = await trackChange(t, start)
             t.spoon.playbackStop()
             await musicStateWait(t, "stopped")
+            t.assert.equal(await t.spoon.playerState(), "stopped", "playerState() after playbackStop()")
             t.spoon.play()
             await musicStateWait(t, "playing")
             const now = await currentName()
@@ -159,9 +173,10 @@ module.exports = [
         run: async (t) => {
             if (!musicRunning()) t.skip("Music is not running")
             t.spoon.focus()
-            await t.wait(1)
-            const front = hs.application.frontmost()
-            t.assert.equal(front && front.bundleID, MUSIC_BUNDLE_ID, "the frontmost application")
+            const started = Date.now()
+            const front = () => { const app = hs.application.frontmost(); return app ? app.bundleID : null }
+            while (front() !== MUSIC_BUNDLE_ID && Date.now() - started < 5000) await t.wait(0.1)
+            t.assert.equal(front(), MUSIC_BUNDLE_ID, "the frontmost application")
         }
     },
     {
@@ -185,6 +200,27 @@ module.exports = [
             t.assert.equal(t.spoon.isRunning(), false, "isRunning()")
             t.assert.equal(await t.spoon.currentTrack(), null, "currentTrack()")
             t.assert.equal(await t.spoon.volumeGet(), null, "volumeGet()")
+        }
+    },
+    {
+        // Nothing is sent to Music: its scripts are answered by a promise that never settles.
+        name: "when Music does not answer within answerTimeout, the Spoon gives up with an alert, and its functions give no answer",
+        timeout: 20,
+        run: async (t) => {
+            if (!musicRunning()) t.skip("Music is not running")
+            const config = t.spoon.config
+            const original = config.answerTimeout
+            config.answerTimeout = 1
+            t.cleanup(() => { config.answerTimeout = original })
+            musicAnswer(t, () => new Promise(() => {}))
+            const alerts = t.alertsCapture()
+            const started = Date.now()
+            t.assert.equal(await t.spoon.playerState(), "unknown", "playerState()")
+            const waited = Date.now() - started
+            t.assert.ok(waited >= 900 && waited < 2500, `playerState() answered after ${waited} ms`)
+            t.assert.equal(await t.spoon.volumeGet(), null, "volumeGet()")
+            t.assert.equal(await t.spoon.currentTrack(), null, "currentTrack()")
+            t.assert.ok(alerts.includes("Apple Music did not answer within 1 s"), `alerts: ${alerts.join(" | ") || "none"}`)
         }
     },
     // --- the track playing ---
@@ -233,6 +269,23 @@ module.exports = [
         }
     },
     {
+        // Music is asked nothing: its scripts are answered as if nothing were playing.
+        name: "currentTrackShow() and currentAlbumAdd() show \"Nothing is playing\" when nothing is playing, and add nothing",
+        timeout: 20,
+        run: async (t) => {
+            if (!musicRunning()) t.skip("Music is not running")
+            musicAnswer(t, () => Promise.resolve({ success: true, result: "", raw: "" }))
+            const alerts = t.alertsCapture()
+            const path = `${t.dir}/nothing.txt`
+            t.spoon.currentTrackShow()
+            t.spoon.currentAlbumAdd(path)
+            const started = Date.now()
+            while (alerts.filter((m) => m === "Nothing is playing").length < 2 && Date.now() - started < 5000) await t.wait(0.1)
+            t.assert.equal(alerts.filter((m) => m === "Nothing is playing").length, 2, `alerts: ${alerts.join(" | ") || "none"}`)
+            t.assert.ok(!hs.fs.exists(path), "currentAlbumAdd() wrote the list")
+        }
+    },
+    {
         name: "albumURLResolve() gives null for a track the catalogue does not have",
         timeout: 20,
         run: async (t) => {
@@ -268,6 +321,24 @@ module.exports = [
             t.assert.equal(await t.spoon.volumeSet(150), 100, "volumeSet(150)")
             await settle()
             t.assert.equal(Number(await musicAsk("get sound volume")), 100, "Music's volume after volumeSet(150)")
+        }
+    },
+    {
+        // Nothing reaches Music or the output device: a volume that is not a number is refused first.
+        name: "volumeSet() and systemVolumeSet() refuse a volume that is not a number, with an alert",
+        run: async (t) => {
+            if (!musicRunning()) t.skip("Music is not running")
+            const scripts = []
+            musicAnswer(t, (script) => { scripts.push(script); return Promise.resolve({ success: true, result: "", raw: "" }) })
+            const alerts = t.alertsCapture()
+            t.assert.equal(await t.spoon.volumeSet("loud"), null, "volumeSet(\"loud\")")
+            t.assert.equal(scripts.length, 0, "scripts sent to Music")
+            if (hs.audiodevice.defaultOutputDevice()) {
+                t.assert.equal(t.spoon.systemVolumeSet("loud"), null, "systemVolumeSet(\"loud\")")
+                t.assert.equal(alerts.filter((m) => m === "Illegal volume [loud]").length, 2, `alerts: ${alerts.join(" | ")}`)
+            } else {
+                t.assert.ok(alerts.includes("Illegal volume [loud]"), `alerts: ${alerts.join(" | ")}`)
+            }
         }
     },
     {
