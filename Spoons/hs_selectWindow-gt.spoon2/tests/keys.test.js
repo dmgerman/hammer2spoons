@@ -59,6 +59,36 @@ module.exports = [
         }
     },
     {
+        // As in the user's configuration, where alt-shift-b runs another command than alt-b's
+        // chooser: binding it again was refused, and logged error -9878 at every opening (zvd).
+        name: "when the opening key with Shift is bound to another command, the chooser leaves it alone, logs no error, and the other command runs",
+        timeout: 20,
+        run: async (t) => {
+            if (!chordFree(BASE, "f17") || !chordFree(SHIFTED, "f17")) t.skip("ctrl-alt-f17 or ctrl-alt-shift-f17 is bound")
+            const choosers = choosersCapture(t)
+            const [a, b] = await t.windowsOpen(2)
+            for (const window of [a, b]) await focus(t, window)
+            let other = 0
+            const otherKey = hs.hotkey.bind(SHIFTED, "f17", () => { other += 1 }, null)
+            t.cleanup(() => otherKey.destroy())
+            t.cleanup(() => t.spoon.bindHotkeys({}))
+            t.cleanup(() => { t.spoon.stop(); t.spoon.start() })
+            t.spoon.bindHotkeys({ windowSelect: [BASE, "f17"] })
+            const logged = hs.consoleHistory().length
+            hs.eventtap.keyStroke(withFn(BASE, "f17"), "f17", null)
+            await t.wait(0.8)
+            t.assert.equal(choosers.length, 1, "choosers after the first press")
+            const errors = hs.consoleHistory().slice(logged).map((e) => String(e.message || e)).filter((m) => /-9878|failed to enable hotkey/.test(m))
+            t.assert.equal(JSON.stringify(errors), "[]", "errors logged when the chooser opened")
+            if (!(choosers[0].chooser.isVisible && interactive().promptIsOpen())) t.assert.fail("the chooser closed")
+            hs.eventtap.keyStroke(withFn(SHIFTED, "f17"), "f17", null)
+            await t.wait(0.4)
+            t.assert.equal(other, 1, "the other command's runs")
+            if (interactive().promptIsOpen()) hs.eventtap.keyStroke([], "escape", null)
+            await t.wait(0.4)
+        }
+    },
+    {
         name: "with singleRowSwitch, a chooser with one row switches at once, and without it the chooser is shown",
         run: async (t) => {
             const choosers = choosersCapture(t)

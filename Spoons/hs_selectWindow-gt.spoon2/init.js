@@ -457,17 +457,32 @@ function takeSessionKeys() {
         showThumbnailFor(selectedWindowId(), true)
     }, null)
 
-    // The opening key with Shift moves the selection up. When that chord is bound to something
-    // else, such as another command of the user's, hs.hotkey.bind() refuses it, and that other
-    // command runs instead; when it is one of this Spoon's choosers, chooseFrom() moves up.
+    // The opening key with Shift moves the selection up. When that chord is already bound, such as
+    // to another command of the user's, it is left alone, and that other command runs instead;
+    // when it is one of this Spoon's choosers, chooseFrom() moves up. Binding it anyway was refused
+    // by macOS, and logged two errors at every opening (hammer2spoons-zvd).
     // The opening key itself is always bound already, so it is not bound here: its function
     // runs again, and chooseFrom() moves the selection down.
     let up = null
     if (sessionOpeningKey && !sessionOpeningKey.mods.includes("shift")) {
-        up = hs.hotkey.bind(sessionOpeningKey.mods.concat(["shift"]), sessionOpeningKey.key, () => selectionMove(-1), null)
+        const mods = sessionOpeningKey.mods.concat(["shift"])
+        if (!chordBound(mods, sessionOpeningKey.key)) up = hs.hotkey.bind(mods, sessionOpeningKey.key, () => selectionMove(-1), null)
     }
 
     sessionKeys = [toggle, refresh, up].filter(Boolean)
+}
+
+// The names hs.hotkey accepts for each modifier, as one spelling.
+const MODIFIER_NAMES = { "⌘": "cmd", command: "cmd", cmd: "cmd", "⌥": "alt", option: "alt", alt: "alt",
+    "⌃": "ctrl", control: "ctrl", ctrl: "ctrl", "⇧": "shift", shift: "shift", fn: "fn" }
+
+const modifiersNormal = (mods) => mods.map((m) => MODIFIER_NAMES[String(m).toLowerCase()] || String(m).toLowerCase()).sort().join("+")
+
+/** Whether Hammerspoon 2 already has a hotkey on this chord. */
+function chordBound(mods, key) {
+    const wanted = modifiersNormal(mods)
+    return hs.hotkey.getHotkeys().some((hotkey) =>
+        String(hotkey.key).toLowerCase() === String(key).toLowerCase() && modifiersNormal(hotkey.mods) === wanted)
 }
 
 // MARK: - Moving the selection with the opening key
