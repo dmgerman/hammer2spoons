@@ -48,7 +48,7 @@ canvas of its own at (0, 0), which is never shown, while the panel is centred on
 Every statement of the Spoon's readme has a test, except the ones below. Each is listed with
 the reason it has none.
 
-1. *The Stream Deck.* Its presenter is in hs_streamdeck-gt, which is not published here. The
+1. *The Stream Deck.* Its presenter is in hs_streamdeckMenus-gt, which is not published here. The
    tests of =navigate= and =keepOpen= on a presenter that cannot hide stand in for it.
 2. *Installing.* =hs.spoons.use()= downloads the Spoon from GitHub. The tests load a copy of the
    Spoon from this directory instead.

@@ -4,7 +4,7 @@
 // submenu is displayed, resolves one page of buttons at a time, and passes the page to a
 // presenter. The presenter draws the page on some device and reports presses to the
 // session; the menu contains nothing specific to a device. This Spoon provides a screen
-// presenter, which draws the menu in a canvas and shows a letter under each button. hs_streamdeck-gt adds a presenter for Stream Deck hardware.
+// presenter, which draws the menu in a canvas and shows a letter under each button. hs_streamdeckMenus-gt adds a presenter for Stream Deck hardware.
 // Both display the same menu definition.
 //
 //     const menu = hs.spoons.load("hs_menu-gt")
@@ -1557,7 +1557,7 @@ module.exports = {
     onScreenToggle,
     onScreenPositionReset,
     onScreenIsShown,
-    // For other presenters, such as hs_streamdeck-gt.
+    // For other presenters, such as hs_streamdeckMenus-gt.
     sessionOpen,
     buttonImage,
     // The caches of drawn buttons.

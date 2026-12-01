@@ -26,7 +26,8 @@ combination.
   during that time. A user who knows a menu's letters therefore selects an option before the menu
   is drawn.
 - *The same menu on a Stream Deck.* A menu can also be displayed on an Elgato Stream Deck, a
-  keypad with a small screen on each key, so each action is defined once for both.
+  keypad with a small screen on each key, so each action is defined once for both. [[https://github.com/dmgerman/hammer2spoons/tree/main/Spoons/hs_streamdeckMenus-gt.spoon2][hs_streamdeckMenus-gt]]
+  does that.
 
 A menu of four options, each with its letter beneath it:
 
@@ -166,7 +167,7 @@ is displayed next, and applies to every device. =keepOpen= decides whether the m
 displayed, and applies only to a device that can hide the menu.
 
 The code that displays a menu on one kind of device is called a /presenter/. This Spoon's
-on-screen menu is one presenter, and a Spoon for the Stream Deck provides another. /Writing a
+on-screen menu is one presenter, and [[https://github.com/dmgerman/hammer2spoons/tree/main/Spoons/hs_streamdeckMenus-gt.spoon2][hs_streamdeckMenus-gt]] provides another, for the Stream Deck. /Writing a
 presenter/ describes the interface between a presenter and this Spoon.
 
 *** navigate
@@ -606,8 +607,8 @@ again.
 
 * Writing a presenter
 
-A presenter displays a menu on one kind of device. The on-screen menu is one presenter, and a
-Spoon for the Stream Deck provides another. This section describes what a new presenter
+A presenter displays a menu on one kind of device. The on-screen menu is one presenter, and
+[[https://github.com/dmgerman/hammer2spoons/tree/main/Spoons/hs_streamdeckMenus-gt.spoon2][hs_streamdeckMenus-gt]] provides another, for the Stream Deck. This section describes what a new presenter
 implements, and what hs_menu-gt provides to it.
 
 =sessionOpen(menu, presenter, options)= opens =menu= on =presenter= and returns a session.
