@@ -192,5 +192,17 @@ async function trackReturn(name) {
     return await now() === name
 }
 
-module.exports = { MUSIC_BUNDLE_ID, musicAsk, musicRunning, musicKeep, musicStateWait, announce,
+// Answers every AppleScript sent to Music with `answer(script)`, a promise, until the test ends,
+// instead of sending it. Every other script is passed on.
+function musicAnswer(t, answer) {
+    const original = hs.osascript.applescript
+    const own = Object.prototype.hasOwnProperty.call(hs.osascript, "applescript")
+    hs.osascript.applescript = function (script) {
+        if (String(script).startsWith('tell application "Music"')) return answer(String(script))
+        return original.apply(hs.osascript, arguments)
+    }
+    t.cleanup(() => { if (own) hs.osascript.applescript = original; else delete hs.osascript.applescript })
+}
+
+module.exports = { MUSIC_BUNDLE_ID, musicAsk, musicAnswer, musicRunning, musicKeep, musicStateWait, announce,
     albumAfter, trackReturn }

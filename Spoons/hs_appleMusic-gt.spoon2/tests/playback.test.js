@@ -10,7 +10,7 @@
 // currentTrackShow() copies to the clipboard, so that test pauses the user's hs_clipboard-gt and
 // puts the clipboard back.
 
-const { MUSIC_BUNDLE_ID, musicAsk, musicRunning, musicKeep, musicStateWait } = require("./music.js")
+const { MUSIC_BUNDLE_ID, musicAsk, musicRunning, musicKeep, musicStateWait, musicAnswer } = require("./music.js")
 
 // Skips the test unless Music is running, makes sure it has a track loaded, playing it when it
 // has none, and keeps Music's state. A question about the current track fails while Music changes
@@ -28,6 +28,12 @@ async function needTrack(t) {
 }
 
 const currentName = () => musicAsk("get name of current track")
+
+// Skips the test when Music plays a track with no playlist around it, as it does for a single
+// track played on its own: it then has no next or previous track to go to (seen on 2026-12-01).
+async function needPlaylist(t) {
+    if (await musicAsk("get name of current playlist") === null) t.skip("Music is playing a track with no playlist to step through")
+}
 
 // Resolves once the current track's name differs from `name`, or fails after `seconds`.
 async function trackChange(t, name, seconds = 10) {
@@ -87,18 +93,6 @@ function clipboardProtect(t) {
     })
 }
 
-// Answers every AppleScript sent to Music with `answer(script)`, a promise, until the test ends,
-// instead of sending it. Every other script is passed on.
-function musicAnswer(t, answer) {
-    const original = hs.osascript.applescript
-    const own = Object.prototype.hasOwnProperty.call(hs.osascript, "applescript")
-    hs.osascript.applescript = function (script) {
-        if (String(script).startsWith('tell application "Music"')) return answer(String(script))
-        return original.apply(hs.osascript, arguments)
-    }
-    t.cleanup(() => { if (own) hs.osascript.applescript = original; else delete hs.osascript.applescript })
-}
-
 module.exports = [
     // --- playback ---
     {
@@ -137,6 +131,7 @@ module.exports = [
             // Music reports a track number of 0 for a track streamed from the catalogue, so
             // tracks are told apart by name.
             await needTrack(t)
+            await needPlaylist(t)
             await playing(t)
             const start = await currentName()
             t.spoon.trackNext()
@@ -153,6 +148,7 @@ module.exports = [
             // The first track's name cannot be asked of a streamed album, so the test moves past
             // the track playing, stops, and checks that playing again does not resume that track.
             await needTrack(t)
+            await needPlaylist(t)
             await playing(t)
             const start = await currentName()
             t.spoon.trackNext()
