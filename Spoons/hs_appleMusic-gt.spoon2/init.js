@@ -67,6 +67,9 @@ let autoPlayQuietUntil = 0
 // Incremented to stop an album skip in progress: a skip stops when this differs from the value it
 // started with.
 let albumSkipRun = 0
+// When musicTell() last gave up waiting for Music, so that a caller can tell "no answer" from
+// "nothing playing", which both give null.
+let unansweredAt = 0
 // Called with each of Music's playerInfo notifications while a skip waits for one, or null.
 let playerInfoWaiter = null
 let playButtonTimer = null
@@ -109,6 +112,7 @@ function musicTell(body) {
     let timer = null
     const late = new Promise((resolve) => {
         timer = hs.timer.doAfter(config.answerTimeout, () => {
+            unansweredAt = Date.now()
             alert(`Apple Music did not answer within ${config.answerTimeout} s`)
             resolve(null)
         })
@@ -407,9 +411,9 @@ function playerInfoHandle(object, info) {
  *
  * @returns {Promise<?object>} The notification's userInfo, or null after config.answerTimeout seconds.
  */
-function playerInfoNext() {
+function playerInfoNext(seconds = config.answerTimeout) {
     return new Promise((resolve) => {
-        const timer = hs.timer.doAfter(config.answerTimeout, () => {
+        const timer = hs.timer.doAfter(seconds, () => {
             playerInfoWaiter = null
             resolve(null)
         })
@@ -423,10 +427,37 @@ function playerInfoNext() {
 
 /** Skip a track, and return a promise of the album then playing, or null. */
 async function trackSkip(direction, run) {
+    if (direction === "previous") return trackSkipBack(run)
     const changed = playerInfoNext()
-    musicTell(direction === "next" ? "next track" : "previous track")
+    musicTell("next track")
     const info = await changed
     if (run !== albumSkipRun) return null
+    if (info && info.Album !== undefined) return info.Album
+    return currentAlbum()
+}
+
+// How long to wait for a track change after 'previous track' before taking it as a restart.
+// Music posted a change 0.1 to 0.5 s after a skip (measured on 2026-11-30).
+const RESTART_WAIT_SECONDS = 1
+
+/**
+ * Go back a track, and return a promise of the album then playing, or null. Once a track has
+ * played a few seconds, Music's 'previous track' only restarts it, and posts no notification; Prev
+ * album then restarted the same song over and over (2026-12-01). So when no change comes within
+ * RESTART_WAIT_SECONDS, 'previous track' is sent again at once, from the start of the song, where
+ * it goes back.
+ */
+async function trackSkipBack(run) {
+    let changed = playerInfoNext(RESTART_WAIT_SECONDS)
+    musicTell("previous track")
+    let info = await changed
+    if (run !== albumSkipRun) return null
+    if (!info) {
+        changed = playerInfoNext()
+        musicTell("previous track")
+        info = await changed
+        if (run !== albumSkipRun) return null
+    }
     if (info && info.Album !== undefined) return info.Album
     return currentAlbum()
 }
@@ -450,10 +481,12 @@ function newAlbumSkipTo(direction) {
 }
 
 async function albumSkip(direction, run) {
+    const asked = Date.now()
     const startAlbum = await currentAlbum()
     if (run !== albumSkipRun) return
     if (startAlbum === null) {
-        alert("Nothing is playing")
+        // A question that timed out has already been reported, and does not mean nothing plays.
+        if (unansweredAt < asked) alert("Nothing is playing")
         return
     }
 
@@ -471,12 +504,31 @@ async function albumSkip(direction, run) {
     alert(`No other album within ${config.maxAlbumSkipAttempts} tracks`)
 }
 
+/**
+ * Wait until Music is playing the current track past its first moment, for at most 2 s. A paused
+ * Music counts as started, since it will not move on its own.
+ */
+async function trackStarted(run) {
+    const started = Date.now()
+    while (Date.now() - started < 2000) {
+        if (run !== albumSkipRun) return
+        const state = await playerState()
+        if (state !== "playing") return
+        if (Number(await musicTell("get player position")) > 0.3) return
+        await new Promise((resolve) => hs.timer.doAfter(0.15, resolve))
+    }
+}
+
 async function firstTrackSeek(targetAlbum, run) {
     for (let attempts = 1; attempts <= config.maxAlbumSkipAttempts; attempts++) {
         const album = await trackSkip("previous", run)
         if (run !== albumSkipRun) return
         if (album !== targetAlbum) {
-            // One track too far: come forward to the first track.
+            // One track too far: come forward to the first track, once Music has started the
+            // track it is on. Stepping forward 0.5 s after stepping back, before that streamed
+            // track had started, left Music paused, and play then stopped it (2026-12-01).
+            await trackStarted(run)
+            if (run !== albumSkipRun) return
             await trackSkip("next", run)
             if (run !== albumSkipRun) return
             alert(`Album: ${targetAlbum}`)
@@ -1131,8 +1183,9 @@ function bindHotkeys(mapping) {
 /**
  * Bring Music forward, launching it if it is not running.
  *
- * setFrontmost() while it is running, so that only Music's main window is raised and its
- * other windows, the MiniPlayer among them, keep their place.
+ * setFrontmost(false) while it is running, which activates Music without raising all its windows.
+ * Music then gives the focus to the window used last in it, which can be the MiniPlayer rather
+ * than its main window (measured on 2026-12-01).
  */
 function focus() {
     const app = hs.application.matchingBundleID(MUSIC_BUNDLE_ID)

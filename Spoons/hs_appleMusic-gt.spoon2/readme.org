@@ -101,15 +101,31 @@ library.
 /Choose album/ (=c= in the menu) opens a chooser of the albums in the list, and plays the album
 chosen. /Random album/ (=r=) plays an album picked at random from the list, and an alert names it.
 
-An album starts playing a few seconds after it is chosen, because this Spoon first opens the
-album's page in Apple Music.
+*Warning: an album can take up to 25 seconds to start, and Hammerspoon 2 does not respond for
+most of that time.* Apple Music's scripting interface cannot play an album from the catalogue, so
+this Spoon opens the album's page and presses its Play button through the Accessibility API. Each
+search for the button reads all of Apple Music's window, about 1,300 elements, and takes about 11
+seconds, during which Hammerspoon 2 handles no keys, menus or timers. A search made while the page
+is still loading finds no button, so a second search is often needed. Measured on 2026-12-01: the
+album started 14 and 24 seconds after it was chosen, and the album playing before kept playing
+until then. The same applies to Choose album and to auto-play.
 
 ** Skipping to another album
 
 /Next album/ (=N= in the menu) moves Apple Music to the first track of the next album it plays,
 and /Prev album/ (=B=) to the first track of the previous album. An alert names the album
-reached. Both work only while Apple Music plays a playlist, whether or not its albums came from the
-list. When Apple Music plays a single album, there is no next or previous album to reach.
+reached. Both work only while Apple Music plays a playlist made of whole albums, one after
+another, whether or not those albums came from the list. When Apple Music plays a single album
+there is no next or previous album to reach, and in a playlist of single tracks from different
+albums every track counts as another album.
+
+*Warning: Prev album is unreliable and sometimes does not work.* It reaches the first track of the
+previous album by stepping back one track too far and then forward again, and that last step
+sometimes leaves Apple Music paused. On 2026-12-01 it did so every time at one particular pair of
+tracks, while it worked at others. Apple Music then cannot play that track: pressing Play, in
+Apple Music or in the music menu, stops it altogether, and the playlist has to be started again in
+Apple Music's window. Next album does not step back, and did not leave Apple Music paused in the
+same trials.
 
 Apple Music has no command that skips an album, so this Spoon skips one track at a time until the
 album changes. After each skip it waits for the notification Apple Music posts when the track
@@ -185,7 +201,8 @@ only when it cannot identify the album.
 ** The example list
 
 This Spoon includes an example list, [[file:albums.txt][albums.txt]], which holds every Radiohead
-studio album and several albums by Miles Davis and Pink Floyd, all as links.
+studio album and several albums by Miles Davis and Pink Floyd, all as links. The links are for
+the Canadian Apple Music store, so they might not be useful in other countries: see /Notes/.
 
 When there is no list yet, the example is copied to =config.albumListPath= the first time the list
 is needed, which is when an album is chosen, picked at random or added, or when auto-play starts
@@ -205,18 +222,18 @@ These functions control playback in Apple Music. When Apple Music is not running
 =playPauseToggle()=, =play()=, =playbackStop()=, =trackNext()=, =trackPrevious()=, =albumNext()=
 and =albumPrevious()= display the alert "Music is not running" and do nothing else.
 
-| Function                         | Description                                                                                                                                                                                        |
-|----------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| =playPauseToggle()=              | Pauses Apple Music when it is playing, and starts playing otherwise.                                                                                                                               |
-| =play()=                         | Starts playing, or resumes after a pause.                                                                                                                                                          |
-| =playbackStop()=                 | Stops playing. Playing again restarts the album rather than resuming it.                                                                                                                           |
-| =trackNext()=, =trackPrevious()= | Goes to the next or the previous track.                                                                                                                                                            |
-| =albumNext()=                    | In a playlist, goes forward to the first track of the next album, and displays its name.                                                                                                           |
-| =albumPrevious()=                | In a playlist, goes back to the first track of the previous album, and displays its name.                                                                                                          |
-| =playerState()=                  | Returns a promise of ="playing"=, ="paused"=, ="stopped"= or ="not running"=. The promise gives ="unknown"= when Apple Music does not answer.                                                      |
-| =isPlaying()=                    | Returns a promise of true when Apple Music is playing.                                                                                                                                             |
-| =isRunning()=                    | Returns true when Apple Music is running. It does not launch Apple Music.                                                                                                                          |
-| =focus()=                        | Makes Apple Music the frontmost application, launching it when it is not running. Only Apple Music's main window is raised, so the MiniPlayer and Apple Music's other windows stay where they are. |
+| Function                         | Description                                                                                                                                                                                           |
+|----------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| =playPauseToggle()=              | Pauses Apple Music when it is playing, and starts playing otherwise.                                                                                                                                  |
+| =play()=                         | Starts playing, or resumes after a pause.                                                                                                                                                             |
+| =playbackStop()=                 | Stops playing. Playing again restarts the album rather than resuming it.                                                                                                                              |
+| =trackNext()=, =trackPrevious()= | Goes to the next or the previous track.                                                                                                                                                               |
+| =albumNext()=                    | In a playlist, goes forward to the first track of the next album, and displays its name.                                                                                                              |
+| =albumPrevious()=                | In a playlist, goes back to the first track of the previous album, and displays its name.                                                                                                             |
+| =playerState()=                  | Returns a promise of ="playing"=, ="paused"=, ="stopped"= or ="not running"=. The promise gives ="unknown"= when Apple Music does not answer.                                                         |
+| =isPlaying()=                    | Returns a promise of true when Apple Music is playing.                                                                                                                                                |
+| =isRunning()=                    | Returns true when Apple Music is running. It does not launch Apple Music.                                                                                                                             |
+| =focus()=                        | Makes Apple Music the frontmost application, launching it when it is not running. Apple Music gives the focus to the window used last in it, which can be the MiniPlayer rather than its main window. |
 
 /Skipping to another album/ describes how =albumNext()= and =albumPrevious()= reach another
 album, and the settings that limit them.
@@ -351,17 +368,29 @@ set to the account's country.
 
 * Notes
 
-These notes describe how this Spoon plays albums, and which store the example's addresses belong
-to.
+These notes describe how this Spoon plays albums, what it cannot do with a playlist, and which
+store the example's addresses belong to.
 
 - *Albums are played from the Apple Music catalogue, including albums in the library.* Apple
   Music's scripting interface can play only what is in the library. This Spoon therefore opens the
   album's page in Apple Music and presses its Play button through the Accessibility API. If a
   later version of Apple Music gives that button another title, =config.playButtonTitle= must be
   set to the new title.
-- *The addresses in the example list are for the Canadian store* (=/ca/=). An address identifies
-  an album by its number, so Apple Music is expected to open the same album for an account in
-  another country. This has been tested only with a Canadian account.
+- *A playlist cannot be read by this Spoon, and a stopped one cannot be restarted by it.* This Spoon
+  reaches Apple Music through its scripting interface, which on 2026-12-01 could not read a
+  playlist of albums from the catalogue at all, not even its name, while it played. It could read
+  the track playing, so Now playing, Add current and the album skips worked. Once Apple Music was
+  stopped, it could not read the track either, and neither =play()= nor Apple Music's own Play menu
+  item could start the playlist again: it had to be started from Apple Music's window. A playlist
+  made only of tracks in the library was not tried, and might behave differently.
+- *The example list might not be useful outside Canada.* Its addresses are for the Canadian store
+  (=/ca/=), and they have been tried only with a Canadian Apple Music account. An address identifies
+  an album by its number, and the iTunes API gave the same album for one of them (Kid A) in five
+  other stores: the United States, Britain, Japan, Germany and Mexico. Whether Apple Music opens and
+  plays these albums for an account of another country has not been checked: an album can be missing
+  from a store, or be offered there under another number. A list of your own, with addresses copied
+  from your own store or with =Band|Album= lines, which are searched in your store, avoids the
+  question.
 
 * Credits
 
