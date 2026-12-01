@@ -23,6 +23,14 @@ async function run() {
     } catch (e) {
         note(`countdown alone: start() threw: ${e.message}`)
     }
+    // hs_streamdeckMenus-gt alone, before hs_menu-gt is loaded: its start() must throw an error
+    // naming hs_menu-gt.
+    try {
+        await hs.spoons.use("hs_streamdeckMenus-gt", { source: SOURCE, start: true })
+        note("streamdeckMenus alone: start() did not throw")
+    } catch (e) {
+        note(`streamdeckMenus alone: start() threw: ${e.message}`)
+    }
 
     // 2. Every published Spoon, in the order the readme gives, with its files in DIR.
     const spoons = [
@@ -33,7 +41,11 @@ async function run() {
         ["hs_selectWindow-gt", { hotkeys: { windowSelect: [["alt"], "b"] } }],
         ["hs_clipboard-gt", { config: { clipboardDir: `${DIR}/clipboard`, historyFile: `${DIR}/clipboard/clipboard.json` } }],
         ["hs_countdown-gt", { hotkeys: { menuShow: [["cmd", "ctrl", "alt"], "t"] } }],
-        ["hs_appleMusic-gt", { config: { albumListPath: `${DIR}/albums.txt` } }]
+        ["hs_appleMusic-gt", { config: { albumListPath: `${DIR}/albums.txt` } }],
+        // A connected Stream Deck shows one button, which shows an alert when pressed.
+        ["hs_streamdeckMenus-gt", { fn: (deck) => deck.defaultMenuSet(
+            [{ label: "Install test", icon: "symbol:checkmark.circle", fn: () => hs.ui.alert("Install test: the Stream Deck works").show() }],
+            "Install test") }]
     ]
     for (const [name, options] of spoons) {
         try {

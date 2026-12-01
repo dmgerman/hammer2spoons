@@ -16,10 +16,12 @@ the repository. =init.js= beside this file is its configuration. Every file a Sp
    =albums.txt= to =/tmp/hs2-install-test/albums.txt=.
 4. Reload. The configuration then records what happened in =globalThis.installTest=, which =hs2=
    reads: hs_countdown-gt installed alone must refuse to start, with an error that names
-   hs_interactive-gt, and every Spoon must load at the version listed in step 2. Each installed
+   hs_interactive-gt; hs_streamdeckMenus-gt installed alone must refuse to start, with an error
+   that names hs_menu-gt; and every Spoon must load at the version listed in step 2. Each installed
    Spoon is a copy, not a link, with a =.hs-source.json= naming the commit.
 5. The user tries the keys this configuration binds: ⌥W, the window menu; ⌥B, the window chooser;
-   ⌃⌥⌘T, the countdown menu; and ⌃⌥⌘X, the command chooser.
+   ⌃⌥⌘T, the countdown menu; and ⌃⌥⌘X, the command chooser. With a Stream Deck connected, its
+   first key shows "Install test", and pressing it shows an alert.
 6. Set the version in the installed =Spoons/hs_countdown-gt/spoon.json= to an earlier one, and run
    =hs.spoons.update("hs_countdown-gt")=. It must return true, and the Spoon's version must be the
    repository's again.
