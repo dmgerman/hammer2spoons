@@ -1,0 +1,31 @@
+#+title: hs_streamdeckMenus-gt's tests
+
+These are the tests of hs_streamdeckMenus-gt. They run inside the running Hammerspoon 2, on a fresh copy
+of the Spoon. They are marked =export-ignore=, so users who install the Spoon do not download them.
+
+The harness, the runner, the test windows, the makefile and the self-tests are copies of the
+files in =tests-common/= at the top of the repository. They are never edited here.
+=tests-common/readme.org= explains how they are kept the same, and hs_window-gt's
+=tests/readme.org= describes how a run works and everything a test receives.
+
+* Running the tests
+
+#+begin_src sh
+make test                                          # every tests/*.test.js, without choosers
+tests/run tests/deck.test.js                       # the given files, asking on screen first
+#+end_src
+
+* The copy under test, and the fake decks
+
+The tests need no Stream Deck. =tests/spoon.js= replaces =hs.streamdeck.all=, =on= and =off=, and
+=hs.power.on= and =off=, with the fakes in =tests/fakedeck.js= before the copy starts, and puts the
+real ones back after it stops. The copy therefore sees only the decks a test connects, and never
+the user's: the user's own hs_streamdeckMenus-gt keeps the real device throughout.
+
+A fake deck records the images, colours and brightness it is given, and a test presses and releases
+its keys with =deck.press(key, holdSeconds)=. =fake.powerEmit(event)= sends an =hs.power= event,
+such as ="screensDidLock"=, to the copy.
+
+What the fakes cannot show is how the keys look. That was tried by hand on the user's Stream Deck
+Mk2 on 2026-12-01: menu buttons, Back, Off and waking, the More key, a long press, a button that
+redraws itself, and the screen lock.

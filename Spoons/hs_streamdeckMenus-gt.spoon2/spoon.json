@@ -1,0 +1,8 @@
+{
+    "name": "hs_streamdeckMenus-gt",
+    "author": "Daniel German <dmg@turingmachine.org>",
+    "license": "MIT - https://opensource.org/licenses/MIT",
+    "version": "0.2.0",
+    "description": "Displays hs_menu-gt menus on Elgato Stream Deck hardware.",
+    "minimumHSVersion": "1.0.0-beta.4"
+}

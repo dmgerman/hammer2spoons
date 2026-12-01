@@ -1,0 +1,178 @@
+* hs_streamdeckMenus-gt
+
+hs_streamdeckMenus-gt shows your [[https://github.com/dmgerman/hammer2spoons/tree/main/Spoons/hs_menu-gt.spoon2][hs_menu-gt]] menus on an Elgato Stream Deck. Each button of a menu
+becomes a key, with its icon and label, and pressing the key does what selecting the button on
+screen does. The same menu can be on the screen and on the deck at the same time.
+
+Its most important features are:
+
+- Each deck shows the menu chosen for it: by its serial number, by its size, or a default.
+- Submenus get a Back key, and a menu longer than the deck gets a More key that turns its pages.
+- An Off key darkens the deck, and any key wakes it again. The deck also darkens after a while
+  unused, and while the screen is locked.
+- The brightness follows the time of day.
+- A key held down runs the button's long-press action, as a hold does on screen.
+
+* Installing
+
+This Spoon requires [[https://github.com/dmgerman/hammer2spoons/tree/main/Spoons/hs_menu-gt.spoon2][hs_menu-gt]], which must be loaded before it. Menu buttons that run a
+command by name, with =command:=, also need
+[[https://github.com/dmgerman/hammer2spoons/tree/main/Spoons/hs_interactive-gt.spoon2][hs_interactive-gt]], as hs_menu-gt's readme describes.
+
+#+begin_src js
+hs.spoons.use("hs_menu-gt", { source: "dmgerman/hammer2spoons" })
+hs.spoons.use("hs_streamdeckMenus-gt", {
+    source: "dmgerman/hammer2spoons",
+    fn: (deck) => deck.defaultMenuSet(myMenu, "Main"),
+    start: true
+})
+#+end_src
+
+=myMenu= is a menu in hs_menu-gt's format, as its readme describes. =fn= runs before =start()=,
+so the deck has its menu when it is first drawn. When hs_menu-gt is not loaded, =start()= throws an
+error that names it.
+
+* Which menu a deck shows
+
+A deck shows the menu registered for its serial number. Without one, it shows the menu registered
+for its size, ="large"= for a deck of 15 keys or more and ="small"= for a smaller one. Without
+that either, it shows the default menu.
+
+#+begin_src js
+deck.menuSet("<serial number>", mainMenu, "Main")  // one particular deck
+deck.menuSet("large", mainMenu)                    // any deck of 15 keys or more
+deck.menuSet("small", smallMenu)                   // any smaller deck
+deck.defaultMenuSet(fallbackMenu)                  // any other
+#+end_src
+
+The serial numbers of the decks connected are printed by:
+
+#+begin_src js
+hs.streamdeck.all().forEach((d) => console.log(d.deckType + " " + d.serialNumber))
+#+end_src
+
+A menu can be registered before or after =start()=. Registering one redraws the decks.
+
+* The keys this Spoon adds
+
+| Key                  | Holds                                                                  |
+|----------------------+------------------------------------------------------------------------|
+| The first            | /Back/, in a submenu only. It returns to the parent menu.              |
+| The one before last  | /More/, only in a menu with more buttons than keys. It turns the page. |
+| The last             | /Off/. It darkens the deck.                                            |
+| Any key left unused  | Nothing, drawn in =config.fillerColor=.                                |
+
+** Long menus
+
+A menu with more buttons than keys is shown a page at a time, and the More key takes one more key.
+On a deck of 15 keys, a menu of 20 buttons shows 13 buttons on its first page, then More and Off.
+More's label names the page it goes to, such as "More 2/2", and it wraps from the last page to the
+first.
+
+When =config.pageButton= is null, or the deck has no key to spare for More, the buttons that do not
+fit are not shown, and the console says how many were left out.
+
+* Pressing a key
+
+A press acts when the key is released, on what the key held when it went down. Back occupies the
+same key as the first button of the parent menu, so reading the release against the menu drawn
+after Back would open the submenu again.
+
+A key held longer than hs_menu-gt's =holdSeconds= runs the button's long-press action, such as
+hiding an application that is already in front, and the release that follows does nothing.
+
+A button that closes the menu on screen returns the deck to its first menu instead, since a deck
+always shows something.
+
+* Turning the deck off and on
+
+/Off/ sets the backlight to zero, so every key goes dark, the Off key too. Whatever is pressed next
+wakes the deck, any key, and runs nothing: nothing can be seen to aim at. The deck wakes on the menu
+it was showing.
+
+The deck also goes dark:
+
+- after =config.autoOffSeconds= with no press, 30 minutes by default. Only presses on the deck
+  count, not other use of the computer;
+- while the screen is locked, with =config.blankWhenLocked=, and while the screen sleeps or the
+  screen saver runs, with =config.blankWhenScreensaverRuns=. Unlocking turns on only a deck that
+  locking turned off, not one turned off by hand.
+
+* Brightness
+
+The brightness is =config.brightnessDay= from =dayStartHour= up to, but not including, =dayEndHour=,
+and =config.brightnessNight= otherwise. It is set when a deck is connected and when it wakes, and
+the time of day is checked every =brightnessCheckSeconds=. The deck is written to only when the
+value changes.
+
+* Functions
+
+| Function                     | Description                                                                    |
+|------------------------------+--------------------------------------------------------------------------------|
+| =menuSet(key, menu, name)=   | Registers the menu for a serial number, or for ="large"= or ="small"= decks.   |
+| =defaultMenuSet(menu, name)= | Registers the menu for a deck with none of its own or for its size.            |
+| =start()=                    | Attaches to every deck connected, and to any connected later.                  |
+| =stop()=                     | Releases and resets every deck, and stops watching for them.                   |
+| =decksRefresh()=             | Redraws every deck that is on, from its first menu.                            |
+| =settingsApply()=            | Applies settings changed after a deck was connected, at once.                  |
+| =deckGet(serialNumber)=      | Returns the record of one connected deck, or null.                             |
+| =decksGet()=                 | Returns the records of every connected deck.                                   |
+
+A record holds =device=, the =hs.streamdeck= device, =session=, the hs_menu-gt session shown on it,
+=layout=, what each key holds, and =on=. =decksGet()[0].session.push(...)= opens a submenu from code.
+
+* Configuration
+
+The settings are the fields of this Spoon's =config= object. The brightness and the idle countdown
+are applied when a deck is connected; after changing one, call =settingsApply()=.
+
+#+begin_src js
+hs.spoons.use("hs_streamdeckMenus-gt", { config: { autoOffSeconds: 300 } })
+#+end_src
+
+| Setting                    | Default     | Meaning                                                               |
+|----------------------------+-------------+-----------------------------------------------------------------------|
+| =brightnessDay=            | =60=        | The brightness during the day, as a percentage.                       |
+| =brightnessNight=          | =25=        | The brightness at night.                                              |
+| =dayStartHour=             | =8=         | The hour the day begins.                                              |
+| =dayEndHour=               | =18=        | The hour the day ends: =18= makes 17 the last hour of the day.        |
+| =brightnessCheckSeconds=   | =60=        | Seconds between checks of the time of day.                            |
+| =autoOffSeconds=           | =1800=      | Seconds without a press before the deck goes dark. Null or =0= never. |
+| =blankWhenLocked=          | =true=      | Darken the deck while the screen is locked.                           |
+| =blankWhenScreensaverRuns= | =true=      | Darken it while the screen sleeps or the screen saver runs.           |
+| =backButton=               | a Back key  | The Back key, as an hs_menu-gt button. Null for none.                 |
+| =toggleButton=             | an Off key  | The Off key. Null for none.                                           |
+| =pageButton=               | a More key  | The More key. Null to leave out what does not fit.                    |
+| =fillerColor=              | ="#000000"= | The colour of keys left unused.                                       |
+
+=backButton=, =toggleButton= and =pageButton= take what any hs_menu-gt button takes, such as
+=label=, =icon= and =background=. By default Back shows the symbol =chevron.backward= and Off the
+symbol =power=. More's label has the page numbers added to it.
+
+* Notes
+
+- *Encoders and the touch strip are not used.* =hs.streamdeck= reports them, on a Stream Deck +,
+  and this Spoon ignores them.
+- *A menu's first drawing is slow*, a few hundred milliseconds for each icon not drawn before.
+  hs_menu-gt keeps the drawn keys, so later drawings are quick.
+- *Only one program can drive a deck.* Elgato's own software, or Hammerspoon 1's Stream Deck Spoon,
+  also claims it. If keys are drawn and then replaced, or presses go astray, check what else is
+  running.
+
+* Credits
+
+This Spoon is a port to Hammerspoon 2 of the Hammerspoon 1 Spoon /hs_streamdeck/, by Daniel M
+German, released under the MIT License.
+
+* Requirements
+
+This Spoon requires the following:
+
+- Hammerspoon 2 1.0.0 Beta 4 or later.
+- An Elgato Stream Deck. It was tried on a Stream Deck Mk2, with 15 keys.
+- [[https://github.com/dmgerman/hammer2spoons/tree/main/Spoons/hs_menu-gt.spoon2][hs_menu-gt]], loaded before this Spoon.
+
+* License
+
+This Spoon is released under the MIT License. Copyright (c) 2026 Daniel M German. The full text
+is in the file =LICENSE= at the top of the [[https://github.com/dmgerman/hammer2spoons][hammer2spoons]] repository.
