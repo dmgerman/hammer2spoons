@@ -452,7 +452,8 @@ German, released under the MIT License.
 
 This Spoon requires the following:
 
-- Hammerspoon 2 1.0.0 Beta 4 or later.
+- Hammerspoon 2 1.0.0 Beta 4 or later, and Beta 5 or later for hs_window-gt, which this Spoon
+  requires.
 - hs_interactive-gt, hs_window-gt and hs_menu-gt, loaded before this Spoon.
 - The Screen Recording permission, for the thumbnails only.
 

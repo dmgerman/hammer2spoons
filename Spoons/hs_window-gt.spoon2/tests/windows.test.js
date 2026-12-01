@@ -35,7 +35,7 @@ async function focus(t, window) {
 }
 
 // Waits until windowFocus() has finished: Hammerspoon 2's focus() makes the window main again
-// 0.3 s later, and the Spoon then puts back what the application covered on other screens.
+// 0.3 s later.
 function settleWait(t) {
     return t.wait(0.6)
 }

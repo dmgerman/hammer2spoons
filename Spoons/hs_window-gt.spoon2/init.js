@@ -116,10 +116,6 @@ let stackedFilter = null
 let currentFocusedId = null
 let previousFocusedId = null
 
-// The window whose windowFocus() is still to put back the windows its application covered on
-// other screens. Replaced by each call, so that an older call cannot act after a newer one.
-let focusPendingFor = null
-
 // MARK: - Helpers
 
 // For the message given when a required Spoon or module is missing.
@@ -212,8 +208,10 @@ function focused() {
  * does that itself, for every application (#356): on 2026-11-26, focus() + raise() alone reached
  * the right window in 12 of 12 trials, so this Spoon no longer repeats it (hammer2spoons-4ld.3).
  *
- * After 0.4 s, coveredFrontWindowsRaise() puts back the window in front of each other screen if
- * the application covered it with another of its windows (Hammerspoon 2 issue #488).
+ * focus() activates only the window asked for. Before Hammerspoon 2 1.0.0 Beta 5, activating
+ * an application also brought forward the window it last had as its main window, which could
+ * cover the front window of another screen, and this Spoon put that window back 0.4 s later
+ * (Hammerspoon 2 issue #488, fixed by #490 and #512; hammer2spoons-1vl removed the put-back).
  *
  * @param {object} window The window to focus.
  * @returns {boolean} Whether the window accepted focus.
@@ -221,97 +219,9 @@ function focused() {
 function _windowFocus(window) {
     if (!window) return false
 
-    const before = screenWindowIdsRecord()
     const accepted = window.focus()
     window.raise()
-
-    // Dropped if another window is asked for first, so that it cannot undo a newer choice.
-    focusPendingFor = window.id
-    hs.timer.doAfter(FOCUS_SETTLE_SECONDS, () => {
-        if (focusPendingFor !== window.id) return
-        focusPendingFor = null
-        const after = screenWindowIdsRecord()
-        // A window closed in the meantime is left alone, since its application no longer needs
-        // to be corrected for it. The window is looked for in the order just read, which costs
-        // nothing more. A window whose screen could not be read counts as open.
-        const open = after.size < hs.screen.all().length ||
-            [...after.values()].some((ids) => ids.includes(window.id))
-        if (!open) return
-        coveredFrontWindowsRaise(window, before, after)
-    })
-
     return accepted
-}
-
-// How long to wait after focus() before putting back covered windows. An application takes about
-// 0.3 s to answer its activation, and Hammerspoon 2's focus() makes the window main again at
-// 0.3 s, which can bring the application's other window forward once more. Putting windows back
-// at the same moment raced with that and lost (two-screens.test.js, 2026-11-26), so this runs
-// 0.1 s after it.
-const FOCUS_SETTLE_SECONDS = 0.4
-
-/**
- * The ids of the windows on each screen, front to back, by screen id, from the space each screen
- * shows. Reading them costs about 0.04 s for three screens, against about 0.1 s for
- * hs.window.allWindows(), so windowFocus() can afford it on every switch.
- */
-function screenWindowIdsRecord() {
-    const record = new Map()
-    for (const screen of hs.screen.all()) {
-        try {
-            const space = (screen.spaces || []).find((s) => s.isCurrent)
-            if (space) record.set(screen.id, space.windowIDs())
-        } catch (e) {
-            // A screen whose space cannot be read is left out, and is not checked afterwards.
-        }
-    }
-    return record
-}
-
-/**
- * Raise again the window that was in front on another screen, when the activation of the focused
- * window's application covered it with another of that application's windows.
- *
- * When an application is activated, it brings forward the window it last had as its main window,
- * even when another of its windows has been asked for. Measured on 2026-11-23 with Google Chrome
- * windows on two screens and a Skim window in front of one of them: focusing the Chrome window
- * on the other screen brought the first Chrome window in front of the Skim window, where it
- * stayed after the focus went to the chosen window (hammer2spoons-ei6.50). raise() brings the
- * covered window forward again without activating its application, so the focus stays where it
- * is. The covering window is visible for the 0.4 s before this runs. Only the front window of
- * each screen is put back, not windows further back, as the user decided on 2026-11-26.
- * Reported upstream as Hammerspoon 2 issue #488; this goes when focus() no longer covers
- * windows (hammer2spoons-qfi).
- *
- * @param {object} window The window that was focused.
- * @param {Map} before The record of screenWindowIdsRecord() taken before focusing it.
- * @param {Map} after The record taken once the application has answered its activation.
- */
-function coveredFrontWindowsRaise(window, before, after) {
-    const windowScreen = window.screen
-    const changed = []
-    for (const [screenId, ids] of before) {
-        if (windowScreen && screenId === windowScreen.id) continue
-        const now = after.get(screenId)
-        if (!now || ids.length === 0 || now.length === 0 || now[0] === ids[0]) continue
-        changed.push({ previous: ids[0], current: now[0] })
-    }
-    if (changed.length === 0) return
-
-    // Only now are windows looked up, since nothing else needs them, and from the windows
-    // hs.windowfilter holds rather than by asking every application.
-    const byId = new Map(allApplicationWindows().map((w) => [w.id, w]))
-    const pid = window.pid
-    for (const { previous, current } of changed) {
-        const covering = byId.get(current)
-        const covered = byId.get(previous)
-        if (!covering || !covered || covering.id === window.id || covering.pid !== pid || covered.pid === pid) continue
-        try {
-            covered.raise()
-        } catch (e) {
-            // A window that cannot be raised stays where it is.
-        }
-    }
 }
 
 /** Whether two frames describe the same rectangle, within a pixel. */
