@@ -18,6 +18,25 @@ tests/run tests/selftest/harness.test.js           # the given files, asking on 
 
 Run only the files a change can affect.
 
+The tests that play music come in three sets, because Apple Music's scripting interface cannot read
+a playlist from the catalogue, nor restart one after a stop, while it can on an album (the user
+decided on 2026-12-01):
+
+| Set      | Files                                                                                  | Needs                                        |
+|----------+----------------------------------------------------------------------------------------+----------------------------------------------|
+| Playlist | =skipping.test.js=                                                                     | The user starts a playlist of whole albums   |
+| Album    | =album-load.test.js=, then =playback.test.js= and =playing.test.js=                    | Nothing: Kind of Blue is loaded by the first |
+| No music | =protection=, =albums=, =autoplay=, =menu= and =settings=                              | Nothing; Music's answers are intercepted     |
+
+#+begin_src sh
+tests/run tests/skipping.test.js                                                  # the playlist set
+tests/run tests/album-load.test.js tests/playback.test.js tests/playing.test.js  # the album set
+#+end_src
+
+The album set replaces what Apple Music was playing, and leaves its last album loaded. The playlist
+set fails when Apple Music is not playing. =albums.test.js='s test of Add current plays Apple Music,
+so it belongs with the album set when it is run alone.
+
 * The copy under test
 
 =tests/spoon.js= points the copy's =albumListPath= into the run's directory, so that the user's
@@ -68,6 +87,8 @@ the requests to the iTunes API, and the search for the Play button themselves.
 volume, and whether it is playing, and puts all of them back when the test ends; the user asked
 for this on 2026-11-30. The playing or paused state is checked until it holds, because Music can
 start playing again after a pause sent while it is still changing track. The tests that step
-through tracks are skipped when Music plays a track with no playlist around it, since it then has
-no next track.
+through tracks are skipped when the track does not change after Next: Music then has nothing after
+the track, as when it plays a single track on its own. AppleScript cannot tell that from a
+playlist, because a playlist from the catalogue reports no current playlist. These tests, and the
+skipping tests, need the user to start a playlist first.
 

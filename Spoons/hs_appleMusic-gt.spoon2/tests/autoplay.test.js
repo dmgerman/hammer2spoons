@@ -7,7 +7,7 @@
 // alert is how the tests see it act. A posted notification is distributed to every application, so
 // another application listening to Music also receives these.
 
-const { musicRunning } = require("./music.js")
+const { musicRunning, musicKeep } = require("./music.js")
 
 const PLAYER_INFO = "com.apple.Music.playerInfo"
 const EMPTY = "Auto-play off: no albums in "
@@ -53,6 +53,7 @@ module.exports = [
         name: "autoPlayStart() acts at once when Music is already stopped",
         timeout: 20,
         run: async (t) => {
+            await musicKeep(t, { track: true })
             autoPlayPrepare(t)
             const state = { value: "stopped" }
             playerStateFake(t, state)
@@ -66,6 +67,7 @@ module.exports = [
         name: "while auto-play is on, Music's Stopped notification starts an album, and Paused does nothing",
         timeout: 30,
         run: async (t) => {
+            await musicKeep(t, { track: true })
             autoPlayPrepare(t)
             const state = { value: "paused" }
             playerStateFake(t, state)
@@ -86,6 +88,7 @@ module.exports = [
         name: "a Stopped notification does nothing when Music reports that it is not stopped a second later",
         timeout: 20,
         run: async (t) => {
+            await musicKeep(t, { track: true })
             autoPlayPrepare(t)
             const state = { value: "paused" }
             playerStateFake(t, state)
@@ -100,6 +103,7 @@ module.exports = [
         name: "after autoPlayStop(), a Stopped notification does nothing",
         timeout: 20,
         run: async (t) => {
+            await musicKeep(t, { track: true })
             autoPlayPrepare(t)
             const state = { value: "paused" }
             playerStateFake(t, state)

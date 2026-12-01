@@ -5,7 +5,7 @@
 // while a test window has the focus. Music is not asked anything that changes it: its scripts are
 // answered by the tests where an option would ask it.
 
-const { musicAnswer } = require("./music.js")
+const { musicAnswer, musicKeep } = require("./music.js")
 
 // The options of the readme's table, in its order, with whether each closes the menu.
 const OPTIONS = [
@@ -73,6 +73,7 @@ module.exports = [
         name: "an option that stays open, Volume (v), runs and leaves the menu shown; one that closes, Auto-play (t), runs and hides it",
         timeout: 20,
         run: async (t) => {
+            await musicKeep(t, { track: true })
             if (!menuSpoon()) t.skip("hs_menu-gt is not loaded")
             // Music's volume and state are answered here, so Music is asked nothing.
             musicAnswer(t, (script) => Promise.resolve({ success: true, result: /sound volume/.test(script) ? "42" : "paused", raw: "" }))
@@ -141,7 +142,8 @@ module.exports = [
     },
     {
         name: "stop() turns auto-play off",
-        run: (t) => {
+        run: async (t) => {
+            await musicKeep(t, { track: true })
             musicAnswer(t, () => Promise.resolve({ success: true, result: "paused", raw: "" }))
             t.cleanup(() => t.spoon.autoPlayStop())
             t.spoon.autoPlayStart()

@@ -29,12 +29,6 @@ async function needTrack(t) {
 
 const currentName = () => musicAsk("get name of current track")
 
-// Skips the test when Music plays a track with no playlist around it, as it does for a single
-// track played on its own: it then has no next or previous track to go to (seen on 2026-12-01).
-async function needPlaylist(t) {
-    if (await musicAsk("get name of current playlist") === null) t.skip("Music is playing a track with no playlist to step through")
-}
-
 // Resolves once the current track's name differs from `name`, or fails after `seconds`.
 async function trackChange(t, name, seconds = 10) {
     const started = Date.now()
@@ -44,6 +38,21 @@ async function trackChange(t, name, seconds = 10) {
         if (Date.now() - started > seconds * 1000) t.assert.fail(`the track stayed "${name}" for ${seconds} s`)
         await t.wait(0.2)
     }
+}
+
+// Sends trackNext() and resolves to the next track's name, or skips the test when the track does
+// not change: Music then has nothing after this track, as when it plays a single track on its own.
+// AppleScript cannot tell that apart from a playlist: for a catalogue playlist, `exists current
+// playlist` is false and its name cannot be read (seen on 2026-12-01).
+async function trackNextOrSkip(t, spoon, name, seconds = 10) {
+    spoon.trackNext()
+    const started = Date.now()
+    while (Date.now() - started < seconds * 1000) {
+        const now = await currentName()
+        if (now !== null && now !== name) return now
+        await t.wait(0.2)
+    }
+    t.skip(`Music has no track after "${name}"; start a playlist`)
 }
 
 async function playing(t) {
@@ -131,11 +140,9 @@ module.exports = [
             // Music reports a track number of 0 for a track streamed from the catalogue, so
             // tracks are told apart by name.
             await needTrack(t)
-            await needPlaylist(t)
             await playing(t)
             const start = await currentName()
-            t.spoon.trackNext()
-            const next = await trackChange(t, start)
+            const next = await trackNextOrSkip(t, t.spoon, start)
             t.spoon.trackPrevious()
             const back = await trackChange(t, next)
             t.assert.equal(back, start, "the track after trackPrevious()")
@@ -148,11 +155,9 @@ module.exports = [
             // The first track's name cannot be asked of a streamed album, so the test moves past
             // the track playing, stops, and checks that playing again does not resume that track.
             await needTrack(t)
-            await needPlaylist(t)
             await playing(t)
             const start = await currentName()
-            t.spoon.trackNext()
-            const second = await trackChange(t, start)
+            const second = await trackNextOrSkip(t, t.spoon, start)
             t.spoon.playbackStop()
             await musicStateWait(t, "stopped")
             t.assert.equal(await t.spoon.playerState(), "stopped", "playerState() after playbackStop()")
@@ -173,6 +178,61 @@ module.exports = [
             const front = () => { const app = hs.application.frontmost(); return app ? app.bundleID : null }
             while (front() !== MUSIC_BUNDLE_ID && Date.now() - started < 5000) await t.wait(0.1)
             t.assert.equal(front(), MUSIC_BUNDLE_ID, "the frontmost application")
+        }
+    },
+    {
+        // The MiniPlayer is opened from Music's Window menu if it is closed, and closed again
+        // afterwards with its close button. Its frame is read through hs.ax, not hs.window: after
+        // Music closed the MiniPlayer and showed it again under the same window id, hs.window gave
+        // it a null title and frame until the configuration was reloaded (2026-12-01).
+        // Music gives the focus to the window used last in it, which can be the MiniPlayer rather
+        // than the main window (2026-12-01); the readme says so.
+        name: "focus() makes Music the frontmost application, with the focus on one of its windows, and leaves the MiniPlayer's frame as it was",
+        timeout: 30,
+        run: async (t) => {
+            if (!musicRunning()) t.skip("Music is not running")
+            const app = hs.application.matchingBundleID(MUSIC_BUNDLE_ID)
+            const attr = (el, name) => { try { return el.attributeValue(name) } catch (e) { return null } }
+            const miniElement = () => (hs.ax.applicationElement(app).children() || [])
+                .find((el) => attr(el, "AXRole") === "AXWindow" && attr(el, "AXTitle") === "MiniPlayer")
+            const frameOf = (el) => { const p = attr(el, "AXPosition"), z = attr(el, "AXSize"); return p && z ? { x: p.x, y: p.y, w: z.w, h: z.h } : null }
+            let mini = miniElement()
+            if (!mini) {
+                app.selectMenuItemByPath(["Window", "MiniPlayer"])
+                const started = Date.now()
+                while (!(mini = miniElement()) && Date.now() - started < 5000) await t.wait(0.2)
+                if (!mini) t.skip("the MiniPlayer did not open")
+                t.cleanup(() => { const m = miniElement(); const close = m && attr(m, "AXCloseButton"); if (close) close.performAction("AXPress") })
+            }
+            const musicIds = hs.window.allWindows().filter((w) => w.application && w.application.bundleID === MUSIC_BUNDLE_ID).map((w) => w.id)
+            const main = hs.window.allWindows().find((w) => w.application && w.application.bundleID === MUSIC_BUNDLE_ID && w.title === "Music")
+            if (!main) t.skip("Music's main window is not open")
+            const miniId = musicIds.find((id) => id !== main.id)
+            const miniFrame = frameOf(mini)
+            t.assert.ok(miniId && miniFrame, "the MiniPlayer's id or frame could not be read")
+            const [cover] = await t.windowsOpen(1)
+            await t.frameSet(cover, { x: miniFrame.x - 20, y: miniFrame.y - 20, w: miniFrame.w + 40, h: miniFrame.h + 40 })
+            cover.focus()
+            await t.wait(0.5)
+            const order = () => {
+                for (const screen of hs.screen.all()) {
+                    const space = (screen.spaces || []).find((sp) => sp.isCurrent)
+                    const ids = space ? space.windowIDs() : []
+                    if (ids.includes(miniId)) return { cover: ids.indexOf(cover.id), mini: ids.indexOf(miniId) }
+                }
+                return { cover: -1, mini: -1 }
+            }
+            const before = order()
+            t.assert.ok(before.cover >= 0 && before.cover < before.mini, `the test window is not in front of the MiniPlayer: ${JSON.stringify(before)}`)
+            t.spoon.focus()
+            const started = Date.now()
+            const front = () => { const a = hs.application.frontmost(); return a ? a.bundleID : null }
+            while (front() !== MUSIC_BUNDLE_ID && Date.now() - started < 5000) await t.wait(0.1)
+            t.assert.equal(front(), MUSIC_BUNDLE_ID, "the frontmost application")
+            await t.wait(0.5)
+            const focused = hs.window.focusedWindow()
+            t.assert.ok(focused && [main.id, miniId].includes(focused.id), `the focused window: ${focused ? focused.id : null}`)
+            t.assert.frameEqual(frameOf(mini), miniFrame, "the MiniPlayer's frame")
         }
     },
     {
@@ -204,6 +264,7 @@ module.exports = [
         timeout: 20,
         run: async (t) => {
             if (!musicRunning()) t.skip("Music is not running")
+            await musicKeep(t, { track: true })
             const config = t.spoon.config
             const original = config.answerTimeout
             config.answerTimeout = 1
@@ -270,6 +331,7 @@ module.exports = [
         timeout: 20,
         run: async (t) => {
             if (!musicRunning()) t.skip("Music is not running")
+            await musicKeep(t, { track: true })
             musicAnswer(t, () => Promise.resolve({ success: true, result: "", raw: "" }))
             const alerts = t.alertsCapture()
             const path = `${t.dir}/nothing.txt`
@@ -324,6 +386,7 @@ module.exports = [
         name: "volumeSet() and systemVolumeSet() refuse a volume that is not a number, with an alert",
         run: async (t) => {
             if (!musicRunning()) t.skip("Music is not running")
+            await musicKeep(t, { track: true })
             const scripts = []
             musicAnswer(t, (script) => { scripts.push(script); return Promise.resolve({ success: true, result: "", raw: "" }) })
             const alerts = t.alertsCapture()

@@ -40,7 +40,9 @@ module.exports = [
             if (!musicRunning()) t.skip("Music is not running")
             announce("Recording Music's volume and whether it plays, to put them back afterwards")
             await musicKeep(t)
-            if (await musicAsk("get player state as text") !== "playing") t.skip("Music is not playing")
+            // The user starts a playlist before these tests; they fail, rather than skip, when it is
+            // not playing, so that a run without one is not taken for a pass (the user, 2026-12-01).
+            if (await musicAsk("get player state as text") !== "playing") t.assert.fail("Music is not playing: start a playlist in Music, then run these tests again")
             const start = await trackNow()
             t.assert.ok(start.album, "Music reported no album")
 

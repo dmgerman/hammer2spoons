@@ -178,16 +178,21 @@ async function trackReturn(name) {
             if (await now() !== before) return
         }
     }
+    // Nothing to step through: Music has stopped with no current track, as it does when the
+    // album it played has ended (2026-12-01, when stepping on regardless kept a run waiting).
+    if (await now() === null) return false
     for (let i = 0; i < 150; i++) {
         const before = await now()
         if (before === name) return true
         await step("next track", before)
+        if (await now() === before) break
     }
     for (let i = 0; i < 150; i++) {
         const before = await now()
         if (before === name) return true
         await step("previous track", before)
         if (await now() === before) await step("previous track", before)
+        if (await now() === before) break
     }
     return await now() === name
 }

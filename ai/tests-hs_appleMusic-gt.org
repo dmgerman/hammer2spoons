@@ -255,3 +255,40 @@ hs_appleMusic-gt 3.1.0 skips albums by these notifications (hammer2spoons-cdd.19
 auto-play acts on Stopped after checking a second later that Music is still stopped
 (hammer2spoons-cdd.18).
 
+* Playlists, album skipping and focus() (2026-12-01)
+
+Found with the user, on a playlist of albums from the catalogue, with logging of Music's playerInfo
+notifications and the Spoon's alerts.
+
+1. Music's scripting interface cannot read that playlist: =current playlist= gives no name, class
+   or track count, and =exists current playlist= is false, even while it plays track 15 of it. The
+   track playing can be read while Music plays. Once Music is stopped, the track cannot be read
+   either.
+2. After a stop, neither AppleScript's =play= nor Music's own Controls → Play (disabled) restarts
+   the playlist. The media Play key restarted it once, without Music in front, and then failed
+   three times with Music in front (hammer2spoons-8pf.6.12, reverted). The playlist has to be
+   started from Music's window. Tests that stop Music need an album, which the user selects; on an
+   album, stop then play restarts the album.
+3. 'previous track' on a track that has played a few seconds only restarts it, and Music posts no
+   playerInfo notification for that. Prev album then restarted the same song over and over, since
+   each 5 s wait let the song pass the threshold again. Fixed in hammer2spoons-8pf.6.13: when no
+   change comes within 1 s, 'previous track' is sent again at once.
+4. Prev album steps back one track too far and then forward. Stepping forward 0.5 s after the step
+   back left Music paused. With a wait until the overshot track plays (up to 2 s), it worked at two
+   album boundaries, but the step from 'Freedom' (Rage Against the Machine) to 'Tennis Court' (Pure
+   Heroine) left Music paused three times out of three. Playing again, by AppleScript or by Music's
+   own Play menu item, then stopped Music altogether. Not explained. The readme warns that Prev
+   album is unreliable.
+5. Once, after Next album reached 'Bad Romance', Music posted nothing and answered nothing for
+   40 s.
+6. With the MiniPlayer open and used last, focus() (setFrontmost(false)) made Music frontmost and
+   Music gave the focus to the MiniPlayer, not the main window. The user decided that is the
+   expected behaviour; the readme now says so.
+7. Hammerspoon 2 handed out a dead HSWindow (null title and frame) for the MiniPlayer after Music
+   closed and showed it again under the same window id, while a JavaScript variable still held
+   the old object: a top-level const left by a probe sent through hs2. Without such a reference,
+   a fresh object was returned. Not reported upstream.
+
+The user proposed that the Spoon keep its own playlist in a list file instead
+(hammer2spoons-za4, deferred).
+

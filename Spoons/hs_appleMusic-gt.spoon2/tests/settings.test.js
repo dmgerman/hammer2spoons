@@ -5,7 +5,7 @@
 // Nothing reaches Music, the network or Music's Accessibility tree: the tests answer AppleScript
 // sent to Music, requests to the iTunes API, and the search for the Play button themselves.
 
-const { musicRunning, musicAnswer } = require("./music.js")
+const { musicRunning, musicAnswer, musicKeep } = require("./music.js")
 
 // Replaces object[name] with fn until the test ends.
 function replace(t, object, name, fn) {
@@ -97,6 +97,7 @@ module.exports = [
         name: "trackFormat describes a track whose album was not found, and trackURLFormat one whose album was",
         run: async (t) => {
             if (!musicRunning()) t.skip("Music is not running")
+            await musicKeep(t, { track: true })
             musicAnswer(t, () => Promise.resolve({ success: true, result: trackLine("Song", "Band", "The album", 100), raw: "" }))
             let found = false
             itunesAnswer(t, (url) => {
@@ -129,6 +130,7 @@ module.exports = [
         timeout: 20,
         run: async (t) => {
             if (!musicRunning()) t.skip("Music is not running")
+            await musicKeep(t, { track: true })
             // Music is answered as if every track were on the same album, and posts no notification,
             // so each skip waits answerTimeout and then asks for the album.
             const skips = []
