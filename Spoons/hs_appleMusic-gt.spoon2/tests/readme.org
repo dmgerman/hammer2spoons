@@ -92,3 +92,21 @@ the track, as when it plays a single track on its own. AppleScript cannot tell t
 playlist, because a playlist from the catalogue reports no current playlist. These tests, and the
 skipping tests, need the user to start a playlist first.
 
+* Readme statements without a test
+
+Reviewed against the readme on 2026-12-01 (hammer2spoons-8pf.6.6). Every function and setting has
+a test; these statements have none, for the reason given:
+
+| Statement                                                                 | Why it has no test                                                                  |
+|---------------------------------------------------------------------------+-------------------------------------------------------------------------------------|
+| The menu accepts keyboard input only, and does not respond to the mouse   | A property of hs_menu-gt, tested there                                              |
+| A link copied with Share → Copy Link, in Apple Music or a browser, works  | Apple Music's and the browser's interface; done by hand when the readme was written |
+| A search for "Radiohead Pablo Honey" returns no Radiohead album           | A fact about Apple's catalogue on the day it was written, which can change          |
+| Kind of Blue has three releases, and the first is played with an alert    | The same; the alert is tested with an intercepted search instead                    |
+| Some output devices, HDMI among them, have no volume that can be set      | Needs such a device; the read-back is tested on a device that has a volume          |
+| Apple Music's own AutoPlay keeps it from stopping                         | Not tried; the readme says so                                                       |
+| stop() abandons an album skip and a wait for a Play button in progress    | Neither can be observed from outside the Spoon; stop()'s other effects are tested   |
+| The example list's links might not work for an account of another country | Needs an account of another country; the readme says it was not checked             |
+| A playlist made only of tracks in the library might behave differently    | Not tried; the readme says so                                                       |
+| Prev album leaves Apple Music paused at some pairs of tracks              | Seen only on the user's playlist, and not reproducible on demand                    |
+

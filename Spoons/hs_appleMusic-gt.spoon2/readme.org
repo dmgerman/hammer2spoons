@@ -4,8 +4,7 @@ hs_appleMusic-gt controls Apple Music from the keyboard, through a menu in which
 each option. It also plays albums from a list kept in a text file, including albums that are not
 in the Apple Music library.
 
-This Spoon is experimental. Its tests are not finished, and its functions and settings may change
-from one version to the next.
+This Spoon is experimental: its functions and settings may change from one version to the next.
 
 Its most important features are:
 
@@ -92,9 +91,8 @@ plays albums from it.
 An album can be chosen from the list or picked at random, the album that is playing can be added
 to the list, and auto-play starts another album from the list whenever Apple Music stops. Apple
 Music can also be moved to the next or the previous album, as it is moved to the next or the
-previous track. Albums are
-played from the Apple Music catalogue, so the list can hold albums that are not in the Apple Music
-library.
+previous track. Albums are played from the Apple Music catalogue, so the list can hold albums that
+are not in the Apple Music library.
 
 ** Playing an album
 
@@ -162,8 +160,9 @@ Spoon receives them, and also reads the player state once when auto-play is turn
 - When Apple Music is not running, it posts nothing, and this Spoon does not launch it.
 - When the list is empty, auto-play turns itself off.
 
-Apple Music's own AutoPlay, which continues with similar music when the queue ends, keeps Apple
-Music from stopping, so this Spoon's auto-play acts only when Apple Music's AutoPlay is off.
+Apple Music's own AutoPlay continues with similar music when the queue ends, and is expected to keep
+Apple Music from stopping, so that this Spoon's auto-play would act only when Apple Music's AutoPlay
+is off. This has not been tried.
 
 ** The list file
 
@@ -225,8 +224,8 @@ and =albumPrevious()= display the alert "Music is not running" and do nothing el
 | Function                         | Description                                                                                                                                                                                           |
 |----------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | =playPauseToggle()=              | Pauses Apple Music when it is playing, and starts playing otherwise.                                                                                                                                  |
-| =play()=                         | Starts playing, or resumes after a pause.                                                                                                                                                             |
-| =playbackStop()=                 | Stops playing. Playing again restarts the album rather than resuming it.                                                                                                                              |
+| =play()=                         | Starts playing, or resumes after a pause. A stopped playlist from the catalogue cannot be started again this way: see /Notes/.                                                                        |
+| =playbackStop()=                 | Stops playing. Playing an album again restarts it rather than resuming it; a playlist from the catalogue then has to be started again in Apple Music: see /Notes/.                                    |
 | =trackNext()=, =trackPrevious()= | Goes to the next or the previous track.                                                                                                                                                               |
 | =albumNext()=                    | In a playlist, goes forward to the first track of the next album, and displays its name.                                                                                                              |
 | =albumPrevious()=                | In a playlist, goes back to the first track of the previous album, and displays its name.                                                                                                             |
