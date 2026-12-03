@@ -115,7 +115,8 @@ text typed. The text is matched as a whole, so =mail= finds a window whose title
 and =chrome= finds every Chrome window, but =mail chrome= finds neither. Return focuses the
 selected window and brings its application forward.
 
-Only standard windows are listed, so panels, sheets and other auxiliary windows are omitted.
+Only standard windows are listed, so panels, sheets and other auxiliary windows are omitted. A
+window without a title, such as NordVPN's, is listed as /(no title)/ followed by its window id.
 Windows of the applications in =config.skipApplications= are never listed. Hammerspoon 2's own
 windows, such as its Console, are listed with a build of Hammerspoon 2 later than 1.0.0 Beta 4;
 earlier builds do not report them. The windows of an application that does not answer the
@@ -335,8 +336,9 @@ hs.spoons["hs_selectWindow-gt"].order().slice(0, 3)
 // [ "Google Chrome: Inbox", "kitty: notes", "Emacs: readme.org" ]
 #+end_src
 
-Each window is shown as =Application: title=. The focused window is not included, as in the
-chooser. The first is the window =windowPreviousSelect()= focuses.
+Each window is shown as =Application: title=, with =(no title) <id>= for a window without a
+title, as in the chooser. The focused window is not included, as in the chooser. The first is
+the window =windowPreviousSelect()= focuses.
 
 ** bindHotkeys(mapping)
 

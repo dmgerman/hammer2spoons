@@ -9,9 +9,9 @@ previous release.
 
 Changes committed since v1.1.0.
 
-| Spoon              | Version | What changed                                                                                                                                                                                                                       |
-|--------------------+---------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| hs_selectWindow-gt |   0.5.3 | A window that Hammerspoon 2 lists but can no longer reach, such as Zoom's meeting window, is marked /unreachable/. Choosing it brings its application forward, with an alert and a line in the console, instead of doing nothing. Choosing a window that closed while the chooser was open shows an alert, instead of doing nothing. |
+| Spoon              | Version | What changed                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+|--------------------+---------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| hs_selectWindow-gt |   0.5.4 | A window that Hammerspoon 2 lists but can no longer reach, such as Zoom's meeting window, is marked /unreachable/. Choosing it brings its application forward, with an alert and a line in the console, instead of doing nothing. Choosing a window that closed while the chooser was open shows an alert, instead of doing nothing. Windows without a title, such as NordVPN's main window, are listed as /(no title)/ followed by the window id. They were left out. |
 
 * v1.1.0 — 2026-12-01
 

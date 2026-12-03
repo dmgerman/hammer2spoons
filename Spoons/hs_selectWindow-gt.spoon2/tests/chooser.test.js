@@ -57,6 +57,30 @@ module.exports = [
         }
     },
     {
+        // The rows are found by window id, because an untitled window's row does not start with
+        // the test prefix (hammer2spoons-b1u).
+        name: "a window without a title is listed as (no title) and its id, also when minimized, in the chooser and in order()",
+        run: async (t) => {
+            const choosers = choosersCapture(t)
+            const [untitled, minimized, a] = await t.windowsOpen(3)
+            await t.windowTitleSet(untitled, "")
+            await t.windowTitleSet(minimized, "")
+            for (const w of [untitled, minimized, a]) await focus(t, w)
+            minimized.minimize()
+            await t.wait(1)
+            const listed = t.spoon.order()
+            for (const w of [untitled, minimized]) {
+                t.assert.ok(listed.includes(`osascript: (no title) ${w.id}`), `order() does not list window ${w.id}`)
+            }
+            const chooser = open(t, () => t.spoon.windowSelect())
+            await openWait(t, chooser)
+            const row = (w) => choosers[0].rows.find((r) => r.id === w.id)
+            await key(t, chooser, [], "escape")
+            t.assert.equal(row(untitled) && row(untitled).text, `(no title) ${untitled.id}`, "the untitled window's row")
+            t.assert.equal(row(minimized) && row(minimized).text, `(no title) ${minimized.id}`, "the untitled minimized window's row")
+        }
+    },
+    {
         // Hammerspoon 2 lists its own windows from #505 on; with an older build there are none.
         name: "Hammerspoon 2's Console is listed, and the chooser itself is not",
         run: async (t) => {

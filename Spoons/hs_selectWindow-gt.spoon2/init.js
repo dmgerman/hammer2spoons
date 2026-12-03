@@ -154,9 +154,10 @@ function windowfilterRequired() {
 /**
  * Creates the filter of the windows offered, once.
  *
- * It accepts every standard window that has a title, including minimized ones and those of
- * hidden applications: a minimized window is exactly what a switcher is for. The title leaves
- * out the untitled windows of menu bar applications, such as NordVPN's. Hammerspoon 2's own
+ * It accepts every standard window, including minimized ones and those of hidden applications:
+ * a minimized window is exactly what a switcher is for. Untitled windows are accepted too, so
+ * that every window can be found, such as NordVPN's main window, which has a title bar but an
+ * empty AXTitle (measured on 2026-12-03, hammer2spoons-b1u). Hammerspoon 2's own
  * windows are included from Hammerspoon 2 #505 on, which lists them like any other
  * application's: the Console is offered, while the chooser and the canvases are not, because
  * their subroles are neither of the two allowed (measured on 2026-11-30).
@@ -173,7 +174,7 @@ function windowfilterRequired() {
 function filterStart() {
     if (filter) return
     const windowfilter = windowfilterRequired()
-    filter = windowfilter.create({ default: { allowRoles: ["AXStandardWindow", "AXDialog"], allowTitles: 1 } })
+    filter = windowfilter.create({ default: { allowRoles: ["AXStandardWindow", "AXDialog"] } })
     for (const application of config.skipApplications) filter.rejectApp(application)
     filter.on("windowDestroyed", windowDestroyed)
 }
@@ -547,6 +548,13 @@ function releaseSessionKeys() {
 
 // MARK: - The chooser
 
+// The title a row or order() shows. An untitled window is shown with its id, which tells untitled
+// windows apart, also those of one application. Functions that match a title pattern match the
+// window's own title, so a pattern never matches "(no title)".
+function titleShown(state) {
+    return state.title || `(no title) ${state.id}`
+}
+
 // Built from the tracker's state rather than by reading the window again, except for `space`,
 // which spaceLabel() reads.
 function subTextFor(state, space) {
@@ -570,7 +578,7 @@ function choicesFor(records, windowless = []) {
 
     const current = currentSpaceIds()
     const windowRows = records.map(({ window, state }) => ({
-        text: state.title || state.application || "window",
+        text: titleShown(state),
         subText: subTextFor(state, spaceLabel(window, current)),
         image: iconFor(state.bundleID),
         id: state.id
@@ -1278,7 +1286,7 @@ function fullscreenWindowNextSelect() {
 
 /** The windows windowSelect() offers, in its order, as titles. For looking at the ordering. */
 function order() {
-    return withoutFocused(allRecords()).map(({ state }) => `${state.application}: ${state.title}`)
+    return withoutFocused(allRecords()).map(({ state }) => `${state.application}: ${titleShown(state)}`)
 }
 
 let hotkeys = []
