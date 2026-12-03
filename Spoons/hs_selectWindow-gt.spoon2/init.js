@@ -183,6 +183,25 @@ function windowDestroyed(window) {
 }
 
 /**
+ * Whether the window's accessibility element still exists. Every element that exists has a
+ * role, so a null role means the element is gone (the test in cmsj's zoomwatch.js).
+ *
+ * This is a workaround for a Hammerspoon 2 bug (hammer2spoons-jjf). When a Zoom meeting starts,
+ * Zoom destroys its meeting window's element and creates another, and hs.windowfilter reports
+ * the window as created again under the same id, holding the destroyed element. No HSWindow
+ * holds the new element, so focusing the window does nothing, and hs.window.forID() returns the
+ * same dead window (measured on 2026-12-03).
+ */
+function elementAlive(window) {
+    try {
+        const element = window.axElement()
+        return Boolean(element) && element.attributeValue("AXRole") !== null
+    } catch (e) {
+        return false
+    }
+}
+
+/**
  * The record of one window: the window, and the values the chooser and the functions below
  * read from it, read once.
  *
@@ -204,6 +223,9 @@ function recordOf(window, focusedId, title) {
             minimized: Boolean(window.isMinimized),
             fullscreen: Boolean(window.isFullscreen),
             hidden: application ? Boolean(application.isHidden) : false,
+            // A dead element reads its title as null, so only an untitled window pays for the
+            // check (hammer2spoons-jjf).
+            unreachable: !title && !elementAlive(window),
             focused: window.id === focusedId
         }
     }
@@ -533,6 +555,7 @@ function subTextFor(state, space) {
     if (space) parts.push(space)
     if (state.minimized) parts.push("minimized")
     if (state.hidden) parts.push("hidden")
+    if (state.unreachable) parts.push("unreachable")
     return parts.join("  ·  ")
 }
 
@@ -856,15 +879,39 @@ function fullscreenScreenLeave(window) {
  */
 function focusWindowById(id) {
     // From the chooser's own list when one is open, so that choosing a window does not pay
-    // to enumerate them all over again.
+    // to enumerate them all over again. A chooser's own choice finds that list already empty,
+    // because hs.chooser calls onHide, which ends the session, before onSelect.
     const window = sessionWindows.get(id) || switchable().find((w) => w.id === id)
-    if (!window) return false
+    // A window that closed after the chooser opened is no longer listed. Saying so rather than
+    // doing nothing follows hammer2spoons-jjf: what Hammerspoon 2 listed may no longer be true.
+    if (!window) {
+        console.log(`[${SPOON_NAME}] window ${id} is no longer open`)
+        hs.ui.alert("The window is no longer open").duration(3).show()
+        return false
+    }
+    if (!elementAlive(window)) return unreachableWindowActivate(window)
 
     fullscreenScreenLeave(window)
 
     // hs_window-gt focuses a window more reliably than window.focus() alone; see its
     // windowFocus().
     return spoonRequired("hs_window-gt").windowFocus(window)
+}
+
+/**
+ * What choosing a window whose element is gone does: it says so, on screen and in the console,
+ * and brings the window's application to the front instead, which usually brings forward the
+ * window that replaced it, such as a Zoom meeting's (hammer2spoons-jjf).
+ *
+ * @returns {boolean} Whether the application came to the front.
+ */
+function unreachableWindowActivate(window) {
+    const application = window.application
+    const name = application ? application.name : "its application"
+    console.log(`[${SPOON_NAME}] window ${window.id} of ${name} cannot be reached: its accessibility ` +
+        "element no longer exists. Bringing the application forward instead.")
+    hs.ui.alert(`That window of ${name} cannot be reached; bringing ${name} forward`).duration(3).show()
+    return application ? applicationActivate(application.pid) : false
 }
 
 // MARK: - Public API
@@ -956,8 +1003,8 @@ async function windowToCurrentSpaceBring(id, screen, space) {
     const window = sessionWindows.get(id) || switchable().find((w) => w.id === id)
     // A window that closed while the chooser was open can still be in hs.windowfilter's list
     // for a moment, so it is looked up again: hs.window.forID() returns null for a window that
-    // has closed.
-    if (!window || !hs.window.forID(window.id)) {
+    // has closed. It does return a window whose element is gone, hence elementAlive().
+    if (!window || !hs.window.forID(window.id) || !elementAlive(window)) {
         hs.ui.alert("The window is no longer open").duration(3).show()
         return false
     }

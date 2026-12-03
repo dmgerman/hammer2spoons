@@ -66,5 +66,10 @@ as a whole against the others.
    snapshot, which the tests cannot tell from a new one, for the reason given in 3.
 7. *Installing.* =hs.spoons.use()= downloads the Spoon from GitHub. The tests load a copy of the
    Spoon from this directory instead.
-8. *The sections that only describe:* "Examples", "Limitations", "Coming from Hammerspoon 1" and
+8. *A window marked /unreachable/, and choosing it.* Both need a window that hs.windowfilter
+   still lists after its accessibility element is gone, which Zoom produces when a meeting
+   starts and the test windows cannot: a closed test window leaves the list. They were tried by
+   hand with a Zoom meeting on 2026-12-03 (hammer2spoons-jjf). Choosing a window that closed
+   while the chooser was open is tested.
+9. *The sections that only describe:* "Examples", "Limitations", "Coming from Hammerspoon 1" and
    "Requirements". Each function and requirement they name has a test of its own.

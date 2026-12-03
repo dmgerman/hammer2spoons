@@ -95,6 +95,27 @@ module.exports = [
         }
     },
     {
+        // Zoom's case, a window that is still listed but whose element is gone, cannot be made
+        // with the test windows: a closed window leaves hs.windowfilter's list. This is the
+        // other case in which a chosen window cannot be focused (hammer2spoons-jjf).
+        name: "choosing a window that closed while the chooser was open shows an alert",
+        run: async (t) => {
+            const alerts = t.alertsCapture()
+            const [a, b] = await t.windowsOpen(2)
+            // A closed window reads its title as null, so it is kept beforehand.
+            const title = a.title
+            await focus(t, a)
+            await focus(t, b)
+            const chooser = open(t, () => t.spoon.windowSelect())
+            await openWait(t, chooser)
+            await t.windowClose(a)
+            await type(t, chooser, title)
+            await key(t, chooser, [], "return")
+            t.assert.ok(alerts.includes("The window is no longer open"), `alerts: ${alerts.join(" | ") || "none"}`)
+            t.assert.ok(!interactive().promptIsOpen(), "a prompt is still reported open")
+        }
+    },
+    {
         name: "the application's name, typed, finds its windows",
         run: async (t) => {
             onlyTestWindows(t)

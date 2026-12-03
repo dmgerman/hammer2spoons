@@ -122,6 +122,13 @@ earlier builds do not report them. The windows of an application that does not a
 Accessibility API, such as one that is busy or hung, are left out, so that the chooser does not
 wait for it; the console names the application.
 
+A window that Hammerspoon 2 lists but can no longer reach is marked /unreachable/ beneath its title.
+This happens to Zoom's meeting window: Zoom replaces the window when a meeting starts, and
+Hammerspoon 2 keeps the old one. Choosing such a window shows an alert, names it in the console,
+and brings its application to the front instead, which usually shows the window that replaced it.
+Choosing a window that closed while the chooser was open shows the alert /The window is no longer
+open/.
+
 While the chooser is open, two keys control the thumbnail. =Tab= turns it on or off, and
 =Shift+Tab= takes a new snapshot of the selected window. Both keys can be changed; see
 /Settings/.
