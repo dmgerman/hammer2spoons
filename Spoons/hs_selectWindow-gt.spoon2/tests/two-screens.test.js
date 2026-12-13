@@ -68,6 +68,9 @@ const tests = [
     },
     {
         name: "with fullscreenScreenSkip true, the chosen window moves to the next screen and the fullscreen window stays",
+        // The focus check fails: macOS gives the focus to the application at the front of the
+        // first screen's desktop. tests/main-display-fullscreen.test.js has this case alone.
+        knownIssue: "hammer2spoons-7fx",
         timeout: 25,
         run: async (t) => {
             skipSet(t, true)

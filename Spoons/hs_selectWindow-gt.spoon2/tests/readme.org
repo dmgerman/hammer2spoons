@@ -71,13 +71,5 @@ as a whole against the others.
    starts and the test windows cannot: a closed test window leaves the list. They were tried by
    hand with a Zoom meeting on 2026-12-03 (hammer2spoons-jjf). Choosing a window that closed
    while the chooser was open is tested.
-9. *A screen keeping its fullscreen window when the chosen window's application has another
-   window on that screen.* The test windows belong to =osascript= processes, not to regular
-   applications. About a quarter of a second after such a window is focused, macOS makes a
-   regular application with a window on the same screen frontmost, and shows that application's
-   Space (hammer2spoons-7fx). The screen then leaves the fullscreen window's Space whatever the
-   Spoon does, so the test cannot tell whether the Spoon kept it there. A test written for it
-   failed this way on 2026-12-13 and was removed. The case was tried by hand the same day, with
-   Google Chrome fullscreen and two windows of Books behind it (hammer2spoons-ma9).
-10. *The sections that only describe:* "Examples", "Limitations", "Coming from Hammerspoon 1" and
-    "Requirements". Each function and requirement they name has a test of its own.
+9. *The sections that only describe:* "Examples", "Limitations", "Coming from Hammerspoon 1" and
+   "Requirements". Each function and requirement they name has a test of its own.
