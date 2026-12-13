@@ -1,0 +1,138 @@
+* hs_usbc-gt
+
+hs_usbc-gt reports what each USB-C cable connected to the Mac can do, and what is using it. Two
+USB-C cables can look the same and still differ a great deal: one may carry 240 W and 40 Gbps,
+and the other 60 W and USB 2.0 speed. Most USB-C cables carry a chip, the e-marker, that tells
+the Mac what the cable is rated for. macOS reads it but does not show it. This Spoon shows it.
+
+A chooser lists the USB-C ports that have something connected. Choosing a port opens a window
+with a table of what is known about it:
+
+- *The cable,* as its e-marker describes it: passive or active, its data speed, the current and
+  voltage it is rated for, the most power it can carry, and its vendor, product and USB-IF
+  certification numbers. A cable without an e-marker is reported as such, with what that implies.
+- *The device at the other end,* such as a charger, a dock or a monitor.
+- *Power:* the power contract the Mac negotiated, every offer the charger makes, and whether the
+  cable or the charger sets the limit.
+- *Data and video:* each link running over the port, such as USB 2, USB 3, Thunderbolt or USB4,
+  and DisplayPort, with its speed and the device at its end.
+- *The port:* how many times something was connected since macOS started, and how many
+  overcurrent events it recorded.
+
+The window has two buttons: /Refresh/ reads the ports again, and /Copy as text/ copies the report
+to the clipboard as plain text.
+
+The report on a port connected to a monitor that charges the Mac. The cable is a passive USB4
+cable rated for 40 Gbps and 240 W. The monitor offers at most 90 W, so the Mac draws 90 W through
+a cable that could carry more:
+
+@@html:<img src="./images/report-window.png" alt="The report window for USB-C port 1, a passive 40 Gbps 240 W cable connected to a Dell U3225QE monitor, with its Cable, Other end and Power sections">@@
+
+* Installing
+
+This Spoon requires [[https://github.com/dmgerman/hammer2spoons/tree/main/Spoons/hs_interactive-gt.spoon2][hs_interactive-gt]], which shows the chooser of ports. It must be loaded
+before this Spoon.
+
+The following configuration installs the two Spoons, and binds ⌃⌥⌘U to the chooser:
+
+#+begin_src js
+hs.spoons.use("hs_interactive-gt", { source: "dmgerman/hammer2spoons" })
+hs.spoons.use("hs_usbc-gt", {
+    source: "dmgerman/hammer2spoons",
+    start: true,
+    hotkeys: { cableReportShow: [["cmd", "ctrl", "alt"], "u"] }
+})
+#+end_src
+
+When hs_interactive-gt is not loaded, =start()= throws an error that names it.
+
+The chooser can also be given a command name in hs_interactive-gt. The command asks for the port
+through =portReader=, so that the command chooser shows which argument it is asking for:
+
+#+begin_src js
+const usbc = hs.spoons["hs_usbc-gt"]
+hs.spoons["hs_interactive-gt"].define({
+    name: "cable-report-show",
+    doc: "Show what a connected USB-C cable can do.",
+    interactive: [{ name: "port", reader: usbc.portReader }],
+    fn: (port) => usbc.cableReportShow(port)
+})
+#+end_src
+
+* The chooser
+
+Each row of the chooser is a port with something connected. Its first line names the port and
+summarises the cable, such as /USB-C port 1: Passive cable, 40 Gbps, 240 W/. Its second line names
+the device at the other end, the power the Mac draws through the port, and the kinds of link
+running over it. When more than one port is connected, the first row, /All connected ports/,
+reports on all of them in one window.
+
+macOS numbers the ports, but does not say where each one is on the Mac. Plugging a cable in and
+watching which port appears is the quickest way to learn the numbers.
+
+* What the report can and cannot say
+
+Everything in the report comes from what macOS publishes about its USB-C ports. Three limits
+follow from that:
+
+1. The cable section is what the cable's e-marker /claims/. A counterfeit or faulty cable can
+   claim more than it delivers. The USB-IF certification ID is 0, reported as /none/, on most
+   cables, certified or not.
+2. A cable without an e-marker is reported as /none reported/. Either the cable has none, or macOS
+   has not read it. A cable without one is limited to 3 A, which is 60 W at 20 V, and cannot be a
+   full-featured USB 3 or USB4 cable.
+3. The /Thunderbolt controller/ row, shown while a Thunderbolt or USB4 link runs, is the speed the
+   Mac's controller found the cable capable of. It is independent of the e-marker. The matching of
+   its values to speeds comes from the survey of 412 ports made by the WhatCable project.
+
+Intel Macs publish no e-marker or power details, so this Spoon reports only the links on them.
+
+* Functions
+
+| Function                   | Action                                                    |
+|----------------------------+-----------------------------------------------------------|
+| =cableReportShow([which])= | Shows the report on the port numbered =which=, or on every connected port when =which= is ="all"=. Without =which=, asks for the port with the chooser, through hs_interactive-gt. Returns a promise of the ports reported on, or of =null= when the chooser was cancelled. |
+| =portReader=               | A reader of hs_interactive-gt that asks for a connected port with the chooser, and gives its number, or ="all"=. A command of hs_interactive-gt can use it in its =interactive= list. |
+| =portsRead()=              | Returns a promise of every USB-C port, connected or not, as objects with the decoded fields: =number=, =connected=, =cable=, =partner=, =power= and =links=. |
+| =reportText(ports)=        | Returns the report on =ports=, as =portsRead()= returns them, as plain text. |
+| =cableVdosDecode(vdos, revision)= | Decodes a cable's Discover Identity VDOs, given as numbers, as the USB Power Delivery specification defines them. =revision= is the USB PD revision the cable reported. |
+| =bindHotkeys(mapping)=     | Binds the key given as ={ cableReportShow: [modifiers, key] }= to =cableReportShow()=. A second call releases the key of the first, and any other name is an error. |
+
+=start()= checks that hs_interactive-gt is loaded. =stop()= releases the key and closes the report
+window.
+
+The ports are read only when a report is asked for, by running =/usr/sbin/ioreg= once. There is no
+watcher and no timer.
+
+* Configuration
+
+The settings are the fields of =config=, which the =config= option of =hs.spoons.use()= sets too:
+
+#+begin_src js
+hs.spoons.use("hs_usbc-gt", { config: { rawValuesShow: false } })
+#+end_src
+
+| Setting         | Default | Meaning                                                              |
+|-----------------+---------+----------------------------------------------------------------------|
+| =windowWidth=   | =760=   | The width of the report window, in points.                           |
+| =windowHeight=  | =720=   | The height of the report window, in points.                          |
+| =rawValuesShow= | =true=  | Whether each port's report ends with the raw values it was decoded from: the VDOs in hexadecimal, and the transports macOS lists as active and supported. |
+
+* Credits
+
+The idea, and the list of registry entries worth reading, come from [[https://github.com/darrylmorley/whatcable][WhatCable]], by Darryl Morley,
+released under the MIT License. No code was taken from it.
+
+* Requirements
+
+This Spoon requires the following:
+
+- hs_interactive-gt, loaded before this Spoon.
+- A Mac with Apple silicon, for the cable and power details.
+
+It needs no permission.
+
+* License
+
+This Spoon is released under the MIT License. Copyright (c) 2026 Daniel M German. The full text
+is in the file =LICENSE= at the top of the [[https://github.com/dmgerman/hammer2spoons][hammer2spoons]] repository.
