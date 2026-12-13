@@ -399,6 +399,8 @@ hs.spoons.use("hs_selectWindow-gt", { config: { showThumbnail: true } })
 | =thumbnailRefreshKey=      |   "tab" | Key, with Shift, that takes the snapshot again                                               |
 | =skipApplications=         |  a list | Names of applications whose windows are never listed                                         |
 | =fullscreenScreenSkip=     |   false | Move the chosen window off a screen showing a fullscreen window                              |
+| =fullscreenFocusDelay=     |     0.5 | Seconds after the move before the fullscreen window is focused                               |
+| =chosenFocusDelay=         |       1 | Seconds after that before the chosen window is focused                                       |
 
 =persistentThumbnailCache= makes thumbnails appear sooner the next time the chooser opens. The
 snapshots shown are then older.
@@ -420,6 +422,15 @@ window stays where it is. The window is instead focused where it is in three cas
 1. Every other screen is showing a fullscreen window too.
 2. There is only one screen.
 3. The chosen window is itself fullscreen or minimized.
+
+macOS can still leave the fullscreen window's Space. With its setting /When switching to an
+application, switch to a Space with open windows for the application/, which is on by default, a
+screen shows a Space holding one of an application's windows when the application comes forward.
+So when the chosen window's application also has a window on one of that screen's other Spaces,
+focusing the moved window would switch that screen away from the fullscreen window. In that case
+the Spoon focuses the fullscreen window =fullscreenFocusDelay= seconds after the move, and the
+chosen window =chosenFocusDelay= seconds after that, which leaves the screen on the fullscreen
+window's Space. The chosen window has the focus about a second and a half after it was chosen.
 
 * Coming from Hammerspoon 1
 

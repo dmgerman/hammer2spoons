@@ -92,7 +92,13 @@ const config = {
     // that is not showing a fullscreen window, so the fullscreen window stays where it is.
     // When every other screen is showing one as well, the window is focused where it is,
     // as with false.
-    fullscreenScreenSkip: false
+    fullscreenScreenSkip: false,
+    // When the moved window's application also has a window on that screen's other Spaces,
+    // macOS shows that window's Space as the application comes forward, unless the
+    // fullscreen window is focused first (hammer2spoons-ma9). Seconds after the move before
+    // the fullscreen window is focused, and seconds after that before the chosen window is.
+    fullscreenFocusDelay: 0.5,
+    chosenFocusDelay: 1
 }
 
 // MARK: - State
@@ -899,11 +905,56 @@ function focusWindowById(id) {
     }
     if (!elementAlive(window)) return unreachableWindowActivate(window)
 
-    fullscreenScreenLeave(window)
+    // Read before the move, while the window is still on the screen showing the fullscreen window.
+    const fullscreen = fullscreenWindowToKeep(window)
+    const moved = fullscreenScreenLeave(window)
 
     // hs_window-gt focuses a window more reliably than window.focus() alone; see its
     // windowFocus().
-    return spoonRequired("hs_window-gt").windowFocus(window)
+    const windowFocus = (w) => spoonRequired("hs_window-gt").windowFocus(w)
+    if (moved && fullscreen) {
+        hs.timer.doAfter(config.fullscreenFocusDelay, () => {
+            windowFocus(fullscreen)
+            hs.timer.doAfter(config.chosenFocusDelay, () => windowFocus(window))
+        })
+        return true
+    }
+    return windowFocus(window)
+}
+
+/**
+ * The fullscreen window to focus before the chosen window, when fullscreenScreenLeave() is about
+ * to move the chosen window off a screen showing a fullscreen window and macOS would otherwise
+ * leave the fullscreen window's Space (hammer2spoons-ma9).
+ *
+ * macOS's setting "When switching to an application, switch to a Space with open windows for the
+ * application", on by default, makes a screen show a Space holding one of an application's windows
+ * when the application comes forward. So when the chosen window's application has another window
+ * on one of that screen's other Spaces, focusing the moved window switches that screen away from
+ * the fullscreen window. Measured on 2026-12-13: focusing the fullscreen window first, then the
+ * moved window, leaves the screen on the fullscreen window's Space.
+ *
+ * @returns {?object} The fullscreen window, or null when nothing needs doing: the setting is off,
+ *   the screen is not showing a fullscreen window, or the application has no other window on that
+ *   screen's Spaces.
+ */
+function fullscreenWindowToKeep(window) {
+    if (!config.fullscreenScreenSkip || window.isFullscreen || window.isMinimized) return null
+    const screen = window.screen
+    const space = screen ? screen.currentSpace : null
+    if (!space || space.type !== "fullscreen") return null
+
+    const fullscreenId = space.windowIDs()[0]
+    const fullscreen = fullscreenId ? hs.window.forID(fullscreenId) : null
+    if (!fullscreen) return null
+
+    // An HSWindow cannot be made for a window on a Space not shown, so the application's windows
+    // are matched by id: allWindows lists those on other Spaces too.
+    const application = window.application
+    if (!application) return null
+    const siblings = new Set(application.allWindows.map((w) => w.id).filter((id) => id !== window.id))
+    const sharesScreen = screen.spaces.some((s) => s.id !== space.id && s.windowIDs().some((id) => siblings.has(id)))
+    return sharesScreen ? fullscreen : null
 }
 
 /**
