@@ -3,7 +3,8 @@
 hs_usbc-gt reports what each USB-C cable connected to the Mac can do, and what is using it. Two
 USB-C cables can look the same and still differ a great deal: one may carry 240 W and 40 Gbps,
 and the other 60 W and USB 2.0 speed. Most USB-C cables carry a chip, the e-marker, that tells
-the Mac what the cable is rated for. macOS reads it but does not show it. This Spoon shows it.
+the Mac what the cable is rated for. macOS reads this chip but does not show what it contains.
+This Spoon shows it.
 
 It opens a window with a table of what is known about each port that has something connected, or
 about one port:
@@ -16,8 +17,8 @@ about one port:
   cable or the charger sets the limit.
 - *Data and video:* each link running over the port, such as USB 2, USB 3, Thunderbolt or USB4,
   and DisplayPort, with its speed and the device at its end.
-- *The port:* how many times something was connected since macOS started, and how many
-  overcurrent events it recorded.
+- *The port:* how many times something was connected since the Mac last restarted, and how many
+  times the port's overcurrent protection was triggered.
 
 The window has two buttons: /Refresh/ reads the ports again, and /Copy as text/ copies the report
 to the clipboard as plain text.
@@ -72,22 +73,166 @@ the first row, /All connected ports/, has the value ="all"=.
 macOS numbers the ports, but does not say where each one is on the Mac. Plugging a cable in and
 watching which port appears is the quickest way to learn the numbers.
 
-* What the report can and cannot say
+* What the report can and cannot tell you
 
-Everything in the report comes from what macOS publishes about its USB-C ports. Three limits
-follow from that:
+The report shows what the cable's e-marker reports about the cable, and what macOS reports about
+the port. Two limits follow from that:
 
-1. The cable section is what the cable's e-marker /claims/. A counterfeit or faulty cable can
-   claim more than it delivers. The USB-IF certification ID is 0, reported as /none/, on most
-   cables, certified or not.
-2. A cable without an e-marker is reported as /none reported/. Either the cable has none, or macOS
-   has not read it. A cable without one is limited to 3 A, which is 60 W at 20 V, and cannot be a
-   full-featured USB 3 or USB4 cable.
-3. The /Thunderbolt controller/ row, shown while a Thunderbolt or USB4 link runs, is the speed the
-   Mac's controller found the cable capable of. It is independent of the e-marker. The matching of
-   its values to speeds comes from the survey of 412 ports made by the WhatCable project.
+1. The cable rows show the ratings stored in the cable's e-marker. A counterfeit or faulty cable
+   can be marked with ratings it cannot meet.
+2. On an Intel Mac, macOS does not report the e-marker or the power details, so the report shows
+   only the links.
 
-Intel Macs publish no e-marker or power details, so this Spoon reports only the links on them.
+* The report, row by row
+
+A row appears only when macOS reports its value, so most reports have fewer rows than this list.
+The last part of this section, /Where each value comes from/, gives the source of every row.
+
+** The heading
+
+The heading names the port by the number macOS gives it, and summarises the cable's type, data
+speed and power. macOS does not say where each numbered port is on the Mac. To learn the numbers,
+plug a cable into a port and see which number appears.
+
+** Cable
+
+- E-marker :: Appears only as /none reported/, when the Mac received no e-marker from the cable.
+  Either the cable has none, or the Mac did not read it. A cable without an e-marker can carry at
+  most 3 A, which is 60 W at 20 V. A USB-C cable that carries USB 3 or USB4 is required to have
+  one.
+- Type :: /Passive cable/ or /Active cable/. A passive cable is wires only. An active cable
+  contains chips that amplify the signal, a /redriver/ or a /retimer/, which allows a longer cable
+  at high speed. /optical/ means the cable carries the signal as light.
+- Data :: The fastest data speed the cable is rated for. The speed actually in use is under /Data
+  and video/, and is lower when the device or the port is slower than the cable. /USB 3.2 Gen 2 /
+  USB4 Gen 2/ is one rating, up to 20 Gbps.
+- Power :: The most power the cable is rated to carry: its rated current times 48 V for an EPR
+  cable, or times 20 V for any other. A cable rated for less than the charger and the Mac support
+  makes the Mac charge more slowly.
+- Highest voltage :: 20 V for a standard cable. 50 V, with /EPR capable/, means the cable supports
+  EPR (Extended Power Range), which chargers use above 100 W, up to 240 W. This row is left out for
+  a cable made to a USB Power Delivery revision before 3.
+- Signal delay :: How long a signal takes to travel through the cable. The length in brackets is
+  the cable length that delay corresponds to, at about 1 m per 10 ns.
+- Far end :: /USB-C/ when the other end of the cable is a USB-C plug, or /captive/ when the cable
+  is permanently attached to a device.
+- Termination :: Whether the cable needs power from the Mac, called VCONN, to run its e-marker or
+  its chips, and for an active cable whether its chips are at one end or both.
+- Protocols :: For an active cable only: which of USB4, USB 3.2 and USB 2.0 it carries, its number
+  of lanes, and whether it supports USB4's asymmetric mode, which sends more lanes in one
+  direction.
+- Temperatures :: For an active cable only: the highest temperature it is rated to work at, and
+  the temperature at which it turns itself off.
+- SBU wires :: For an active cable only: whether it has the two extra wires that DisplayPort and
+  Thunderbolt use for control signals, and whether they are passive or active.
+- Vendor ID :: The number the USB-IF assigned to the cable's maker. The report shows the number
+  only, not the maker's name.
+- Product ID :: The maker's number for the cable's model, and its release number. Two cables with
+  the same vendor ID and product ID are most likely the same model.
+- USB-IF certification ID :: The number the USB-IF assigns to a certified cable, or /none/ when the
+  cable gives 0. Whether a cable that gives 0 is uncertified is not known.
+- Hardware, firmware :: The version numbers the maker gave the cable's hardware and firmware.
+- USB PD revision :: The revision of the USB Power Delivery specification that the cable's
+  e-marker follows, as macOS gives it. 3 is taken to mean revision 3.x.
+- Thunderbolt controller :: Appears while a Thunderbolt or USB4 link is running. It is the cable
+  speed that the Mac's Thunderbolt controller determined, which does not depend on the e-marker,
+  and so confirms or contradicts /Data/.
+
+** Other end
+
+These rows describe the device at the other end of the cable, as it identifies itself to the Mac.
+
+- Name :: The device's maker and model, when macOS reports them.
+- Kind :: The type of device: a /PDUSB peripheral/ is a USB device that uses USB Power Delivery,
+  such as a monitor; a /PDUSB hub/ is a hub; a /PDUSB host/ is a computer; a /power brick/ is a
+  charger. A device can be more than one.
+- USB data :: Whether the device can act as a USB host, a USB device, or both.
+- Vendor ID :: The number the USB-IF assigned to the device's maker.
+
+** Power
+
+- Contract :: The voltage and current that the Mac and the charger agreed on. It is the most the
+  Mac may draw through the port, not what it draws at this moment, which the report does not show.
+  /none/ means the Mac draws no power through the port; it may be supplying power instead.
+- Charger offers :: Every voltage and current the charger can supply. A charger offers at most 3 A
+  when the cable is not rated for 5 A, so a cable can reduce these offers.
+- USB-C current :: The power available at 5 V without USB Power Delivery.
+- Limit :: Compares the cable's /Power/ with the charger's highest offer, and says which of the two
+  is lower. For a cable without an e-marker, it takes the cable's power as 60 W.
+
+** Data and video
+
+Each row is a link in use on the port, with the device at its other end and its speed. A link
+marked /through Thunderbolt / USB4/ is carried inside a Thunderbolt or USB4 link, such as the USB
+hub inside a dock or a Thunderbolt monitor.
+
+- USB 2 and USB 3 :: The USB device and the speed it runs at.
+- Thunderbolt / USB4 :: The device, and the cable speed from /Thunderbolt controller/.
+- DisplayPort :: The monitor, and the link's speed per lane times its number of lanes.
+- Links :: /none active/ when no link is in use, such as with a charger alone.
+
+** Port
+
+- Connections since restart :: How many times something was connected to the port. Unplugging and
+  plugging a cable in again raises it by 1. A count that rises while nobody touches the cable
+  means the connection is being lost and restored. macOS does not document when the count starts;
+  it matched the connections made since the Mac last restarted.
+- Overcurrent events :: How many times the port's overcurrent protection was triggered, because a
+  device drew more current than the port allows. A count above 0 suggests a faulty device or
+  cable. When it is reset is not known.
+
+** Raw values
+
+Appears when =rawValuesShow= is =true=: the values the rows above are decoded from, for checking
+the decoding or for reporting a problem.
+
+** Where each value comes from
+
+The values come from two sources:
+
+1. The *IORegistry*, where macOS keeps the state of each port. The Spoon reads it with =ioreg=. A
+   /property/ below is a named value in it.
+2. The cable's *VDOs* (Vendor Defined Objects): four or five 32-bit numbers stored in the
+   e-marker, which the Mac reads with the USB Power Delivery request Discover Identity. Their
+   layout is defined in the USB Power Delivery specification, revision 3.2, section 6.4.4.3.1. They
+   are, in order, the ID Header VDO, the Cert Stat VDO, the Product VDO, and one Cable VDO, or two
+   for an active cable. Bits are numbered from 0, the least significant. The device at the other
+   end has VDOs of its own, with the same ID Header VDO.
+
+The last column says how the meaning of each value is known: from the specification, measured on
+a Mac with Apple silicon in December 2026, from WhatCable's survey of 412 ports, or not known.
+
+| Row                       | Source                                                                                                                         | How it is known                                                                                                                                    |
+|---------------------------+--------------------------------------------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------|
+| Heading                   | Property =PortNumber=                                                                                                          | Measured                                                                                                                                           |
+| E-marker                  | No e-marker in the IORegistry; the 3 A rule is from the USB Type-C specification                                               | Specification. Whether the Mac reads the e-marker of a cable with nothing at its other end is not known.                                           |
+| Type                      | ID Header VDO, bits 29–27; second Cable VDO, bits 10 and 9                                                                     | Specification                                                                                                                                      |
+| Data                      | Cable VDO, bits 2–0                                                                                                            | Specification                                                                                                                                      |
+| Power                     | Cable VDO, bits 6–5 (the current), times 48 V or 20 V                                                                          | Specification; the multiplication is this Spoon's                                                                                                  |
+| Highest voltage           | Cable VDO, bits 10–9, and bit 17 for EPR                                                                                       | Specification                                                                                                                                      |
+| Signal delay              | Cable VDO, bits 16–13                                                                                                          | Specification                                                                                                                                      |
+| Far end                   | Cable VDO, bits 19–18                                                                                                          | Specification                                                                                                                                      |
+| Termination               | Cable VDO, bits 12–11                                                                                                          | Specification                                                                                                                                      |
+| Protocols                 | Second Cable VDO, bits 8, 5, 4, 3 and 1                                                                                        | Specification                                                                                                                                      |
+| Temperatures              | Second Cable VDO, bits 31–24 and 23–16                                                                                         | Specification                                                                                                                                      |
+| SBU wires                 | First Cable VDO, bits 8 and 7                                                                                                  | Specification                                                                                                                                      |
+| Vendor ID                 | ID Header VDO, bits 15–0                                                                                                       | Specification                                                                                                                                      |
+| Product ID                | Product VDO, bits 31–16, and bits 15–0 for the release                                                                         | Specification                                                                                                                                      |
+| USB-IF certification ID   | Cert Stat VDO                                                                                                                  | Specification. Measured as 0 on the one e-marked cable tried.                                                                                      |
+| Hardware, firmware        | Cable VDO, bits 31–28 and 27–24                                                                                                | Specification                                                                                                                                      |
+| USB PD revision           | Property =Specification Revision= of the e-marker                                                                              | Measured as 3 on a cable whose VDOs follow revision 3; macOS does not document it                                                                  |
+| Thunderbolt controller    | Property =CableSpeed= of the Thunderbolt link: 2, 3 and 4 are 20, 40 and 80 Gbps                                               | WhatCable's survey; measured as 3 on a cable rated for 40 Gbps                                                                                     |
+| Name                      | Properties =Device Vendor Name= and =Device Model Name= of the Thunderbolt link, or =Manufacturer= and =Product= of a USB link | Measured                                                                                                                                           |
+| Kind                      | The device's ID Header VDO, bits 29–27 and 25–23                                                                               | Specification. A monitor measured was a PDUSB peripheral.                                                                                          |
+| USB data                  | The device's ID Header VDO, bits 31 and 30                                                                                     | Specification                                                                                                                                      |
+| Contract                  | Property =WinningPowerSourceOption=                                                                                            | Measured                                                                                                                                           |
+| Charger offers            | Property =PowerSourceOptions= of the USB PD power source                                                                       | Specification; measured                                                                                                                            |
+| USB-C current             | The power source macOS names =TypeC=                                                                                           | Specification; measured                                                                                                                            |
+| Limit                     | Computed from /Power/ and /Charger offers/                                                                                     | This Spoon's comparison                                                                                                                            |
+| Data and video            | The active transports of the port; property =Tunneled=                                                                         | Measured                                                                                                                                           |
+| Connections since restart | Property =ConnectionCount=                                                                                                     | Measured: one unplug and replug raised it by 1, and a count of 17 after five days matched the connections made to that port since the last restart |
+| Overcurrent events        | Property =Overcurrent Count=                                                                                                   | Measured as 0 on every port of one Mac; when it is reset is not known                                                                              |
+| Raw values                | The VDOs, =CableSpeed= and =CableGeneration=, and the port's active and supported transports                                   | The meaning of =CableGeneration= is not known                                                                                                      |
 
 * Functions
 

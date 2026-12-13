@@ -1,16 +1,17 @@
 // hs_usbc-gt — reports what each connected USB-C cable can do, and what is using it.
 //
-// macOS publishes the state of every USB-C port in the IORegistry: the identity that the cable's
-// e-marker chip reports, the identity of the device at the other end, the power the charger
-// offers and the contract the Mac negotiated, and the data and video links that are running.
-// This Spoon reads that state with one run of ioreg, decodes it, and shows a report for the
-// port the user chooses.
+// macOS keeps the state of every USB-C port in the IORegistry: the contents of the cable's
+// e-marker chip, the identity of the device at the other end, the voltages and currents the
+// charger offers and the contract the Mac negotiated, and the data and video links in use. This
+// Spoon reads that state with one run of ioreg, decodes it, and shows a report on one port or on
+// every connected port.
 //
 // The cable's capabilities are in the VDOs (Vendor Defined Objects) of its Discover Identity
 // response, four or five 32-bit words whose layout the USB Power Delivery specification defines.
 // The decoding below follows USB PD revision 3.2, section 6.4.4.3.1.
 //
-// Nothing is read until the user asks: no watcher and no timer. A report costs one ioreg
+// The registry is read only when a report or the chooser rows are requested: there is no watcher
+// and no timer. A report costs one ioreg
 // process, which took about 20 ms and printed about 100 KB on 2026-12-13.
 
 const SPOON_NAME = "hs_usbc-gt"
@@ -176,7 +177,8 @@ const SPR_VOLTS = 20
 // A cable without an e-marker may carry at most 3 A, by the USB Type-C specification.
 const UNMARKED_AMPS = 3
 
-// CableSpeed of a Thunderbolt or USB4 (CIO) link: what the controller found the cable capable of.
+// CableSpeed of a Thunderbolt or USB4 (CIO) link: the cable speed the Thunderbolt controller
+// determined, independently of the e-marker.
 // The values were matched to speeds by WhatCable's survey of 412 ports.
 const CIO_CABLE_SPEEDS = { 2: 20, 3: 40, 4: 80 }
 
@@ -472,7 +474,6 @@ function portReport(port) {
             (cable.optical ? ", optical" : "")])
         if (cable.speedText) cableRows.push(["Data", `${cable.speedText}, up to ${gbpsText(cable.gbps)}`])
         if (cable.wattsText) cableRows.push(["Power", cable.wattsText])
-        else if (cable.amps) cableRows.push(["Current", `${cable.amps} A`])
         if (cable.volts) cableRows.push(["Highest voltage", `${cable.volts} V` + (cable.epr ? ", EPR capable" : ", not EPR capable")])
         if (cable.latencyText) cableRows.push(["Signal delay", cable.latencyText])
         if (cable.plugText) cableRows.push(["Far end", cable.plugText])
@@ -519,6 +520,7 @@ function portReport(port) {
     if (port.power) {
         const power = port.power
         const rows = []
+        // The contract is the most the Mac may draw, as agreed with the charger, not what it draws now.
         rows.push(["Contract", power.contractText || "none; the Mac is not drawing power from this port"])
         if (power.offers.length) rows.push(["Charger offers", power.offers.join("; ")])
         if (power.typeCText) rows.push(["USB-C current", power.typeCText])
@@ -536,7 +538,10 @@ function portReport(port) {
     groups.push({ title: "Data and video", rows: linkRows.length ? linkRows : [["Links", "none active"]] })
 
     const connectionRows = []
-    if (port.counts.connections !== undefined) connectionRows.push(["Connections since start", String(port.counts.connections)])
+    // ConnectionCount. Nothing documents when it is reset. On 2026-12-13 a count of 17, after 5 days
+    // of uptime, matched the connections made to that port since the last restart, and one unplug
+    // and replug raised it by 1.
+    if (port.counts.connections !== undefined) connectionRows.push(["Connections since restart", String(port.counts.connections)])
     if (port.counts.overcurrent !== undefined) connectionRows.push(["Overcurrent events", String(port.counts.overcurrent)])
     if (connectionRows.length) groups.push({ title: "Port", rows: connectionRows })
 
@@ -686,8 +691,8 @@ function cableReportShow(which) {
 
 /**
  * The connected ports, as rows for a chooser: `{text, subText, value}`, where `value` is what
- * cableReportShow() takes. When more than one port is connected, the first row chooses all of
- * them.
+ * cableReportShow() takes. When more than one port is connected, the first row has the value
+ * "all", which reports on all of them.
  *
  * @returns {Promise<object[]>} The rows; none when nothing is connected.
  */
