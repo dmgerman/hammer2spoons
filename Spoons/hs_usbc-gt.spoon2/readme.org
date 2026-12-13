@@ -2,12 +2,11 @@
 
 hs_usbc-gt reports what each USB-C cable connected to the Mac can do, and what is using it. Two
 USB-C cables can look the same and still differ a great deal: one may carry 240 W and 40 Gbps,
-and the other 60 W and USB 2.0 speed. Most USB-C cables carry a chip, the e-marker, that tells
-the Mac what the cable is rated for. macOS reads this chip but does not show what it contains.
-This Spoon shows it.
+and the other 60 W and USB 2.0 speed. Many USB-C cables contain a chip, the e-marker, which stores
+what the cable is rated for. macOS reads this chip but does not show what it contains. This Spoon
+shows it.
 
-It opens a window with a table of what is known about each port that has something connected, or
-about one port:
+One key opens a window with a table for each USB-C port that has something connected:
 
 - *The cable,* as its e-marker describes it: passive or active, its data speed, the current and
   voltage it is rated for, the most power it can carry, and its vendor, product and USB-IF
@@ -42,38 +41,6 @@ hs.spoons.use("hs_usbc-gt", {
 })
 #+end_src
 
-* Choosing a port
-
-The report on every connected cable needs no choice. A configuration that also offers the report
-on one port can ask for the port itself. =cableReportShow()= never asks for anything. =portChoices()= returns the connected ports as rows
-for a chooser, and the value of each row is what =cableReportShow()= takes. With
-[[https://github.com/dmgerman/hammer2spoons/tree/main/Spoons/hs_interactive-gt.spoon2][hs_interactive-gt]], a command can ask for the port with its choice reader:
-
-#+begin_src js
-const usbc = hs.spoons["hs_usbc-gt"]
-const interactive = hs.spoons["hs_interactive-gt"]
-interactive.define({
-    name: "cable-report-show",
-    doc: "Show what a connected USB-C cable can do.",
-    interactive: [{
-        name: "port",
-        // The rows are read with ioreg, which runs asynchronously, so the reader waits for them.
-        reader: (context, parameter, snap) => usbc.portChoices().then((choices) =>
-            interactive.readers.choice.prompted(context,
-                { placeholder: "USB-C port", empty: "No USB-C cable is connected", choices: choices }, snap))
-    }],
-    fn: (port) => usbc.cableReportShow(port)
-})
-#+end_src
-
-The first line of each row names the port and summarises the cable, such as /USB-C port 1: Passive
-cable, 40 Gbps, 240 W/. Its second line names the device at the other end, the power the Mac draws
-through the port, and the kinds of link running over it. When more than one port is connected,
-the first row, /All connected ports/, has the value ="all"=.
-
-macOS numbers the ports, but does not say where each one is on the Mac. Plugging a cable in and
-watching which port appears is the quickest way to learn the numbers.
-
 * What the report can and cannot show
 
 The report shows what the cable's e-marker reports about the cable, and what macOS reports about
@@ -87,15 +54,17 @@ the port. Two limits follow from that:
 * The report, row by row
 
 A row appears only when macOS reports its value, so most reports have fewer rows than this list.
-The last part of this section, /Where each value comes from/, gives the source of every row.
+The section /How the values are read/, at the end, gives the source of every row.
 
 ** The heading
 
 The heading names the port by the number macOS gives it, and summarises the cable's type, data
-speed and power. macOS does not say where each numbered port is on the Mac. To learn the numbers,
-plug a cable into a port and see which number appears.
+speed and power. macOS does not say where each numbered port is on the Mac. The numbers can be
+learned by plugging a cable into one port at a time and noting which number appears.
 
 ** Cable
+
+These rows describe the cable, from what its e-marker stores.
 
 - E-marker :: Appears only as /none reported/, when the Mac received no e-marker from the cable.
   Either the cable has none, or the Mac did not read it. A cable without an e-marker can carry at
@@ -152,6 +121,8 @@ These rows describe the device at the other end of the cable, as it identifies i
 
 ** Power
 
+These rows describe the power that flows into the Mac through the port.
+
 - Contract :: The voltage and current that the Mac and the charger agreed on. It is the most the
   Mac may draw through the port, not what it draws at this moment, which the report does not show.
   /none/ means the Mac draws no power through the port; it may be supplying power instead.
@@ -174,6 +145,8 @@ hub inside a dock or a Thunderbolt monitor.
 
 ** Port
 
+These rows count events on the port itself, whatever is connected to it.
+
 - Connections since restart :: How many times something was connected to the port. Unplugging and
   plugging a cable in again raises it by 1. A count that rises while nobody touches the cable
   means the connection is being lost and restored. macOS does not document when the count starts;
@@ -184,15 +157,50 @@ hub inside a dock or a Thunderbolt monitor.
 
 ** Raw values
 
-Appears when =rawValuesShow= is =true=: the values the rows above are decoded from, for checking
-the decoding or for reporting a problem.
+Appears when the setting =rawValuesShow= is =true=. It lists the numbers that the cable and macOS
+reported, before this Spoon turned them into the rows above. They are useful when reporting a
+problem with this Spoon. /How the values are read/ explains them.
 
-** Where each value comes from
+* Functions
 
-The values come from two sources:
+This Spoon exports the following functions. The ones that read the ports return a promise, because
+the ports are read by running a command, which finishes later.
 
-1. The *IORegistry*, where macOS keeps the state of each port. The Spoon reads it with =ioreg=. A
-   /property/ below is a named value in it.
+| Function                          | Action                                                                                                                                                                                                                      |
+|-----------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| =cablesReportShow()=              | Shows the report on every connected port. Returns a promise of the ports reported on, or of =null= when no cable is connected. This is the function =bindHotkeys()= binds.                                                  |
+| =cableReportShow([which])=        | Shows the report on the port numbered =which=, or on every connected port when =which= is ="all"= or omitted. Returns a promise of the ports reported on, or of =null= when there is no such port.                          |
+| =portChoices()=                   | Returns a promise of the connected ports as rows for an =hs.chooser=, ={text, subText, value}=, where =value= is what =cableReportShow()= takes. When more than one port is connected, the first row has the value ="all"=. |
+| =portsRead()=                     | Returns a promise of every USB-C port, connected or not, as objects with the fields =number=, =connected=, =cable=, =partner= (the device at the other end), =power= and =links=.                                           |
+| =reportText(ports)=               | Returns the report on =ports=, as =portsRead()= returns them, as plain text.                                                                                                                                                |
+| =cableVdosDecode(vdos, revision)= | Returns the fields of a cable's VDOs, given as numbers, as /How the values are read/ describes them. =revision= is the cable's USB PD revision.                                                                             |
+| =bindHotkeys(mapping)=            | Binds the key given as ={ cablesReportShow: [modifiers, key] }= to =cablesReportShow()=. A second call releases the key of the first, and any other name is an error.                                                       |
+
+=start()= needs nothing to be set up, and returns this Spoon. =stop()= releases the key and closes
+the report window.
+
+* Configuration
+
+The settings are the fields of =config=. The =config= option of =hs.spoons.use()= sets them too:
+
+#+begin_src js
+hs.spoons.use("hs_usbc-gt", { config: { rawValuesShow: false } })
+#+end_src
+
+| Setting         | Default | Meaning                                            |
+|-----------------+---------+----------------------------------------------------|
+| =windowWidth=   | =760=   | The width of the report window, in points.         |
+| =windowHeight=  | =720=   | The height of the report window, in points.        |
+| =rawValuesShow= | =true=  | Whether each port's report ends with /Raw values/. |
+
+* How the values are read
+
+This section is for readers who want to check a row against its source. The values come from two
+places:
+
+1. The *IORegistry*, where macOS keeps the state of each port. This Spoon reads it by running
+   =/usr/sbin/ioreg= once each time a report is shown; it has no watcher and no timer. A
+   /property/ below is a named value in the IORegistry.
 2. The cable's *VDOs* (Vendor Defined Objects): four or five 32-bit numbers stored in the
    e-marker, which the Mac reads with the USB Power Delivery request Discover Identity. Their
    layout is defined in the USB Power Delivery specification, revision 3.2, section 6.4.4.3.1. They
@@ -209,7 +217,7 @@ a Mac with Apple silicon in December 2026, from WhatCable's survey of 412 ports,
 | E-marker                  | No e-marker in the IORegistry; the 3 A rule is from the USB Type-C specification                                               | Specification. Whether the Mac reads the e-marker of a cable with nothing at its other end is not known.                                           |
 | Type                      | ID Header VDO, bits 29–27; second Cable VDO, bits 10 and 9                                                                     | Specification                                                                                                                                      |
 | Data                      | Cable VDO, bits 2–0                                                                                                            | Specification                                                                                                                                      |
-| Power                     | Cable VDO, bits 6–5 (the current), times 48 V or 20 V                                                                          | Specification; the multiplication is this Spoon's                                                                                                  |
+| Power                     | Cable VDO, bits 6–5 (the current), times 48 V or 20 V                                                                          | Specification; the product is calculated by this Spoon                                                                                             |
 | Highest voltage           | Cable VDO, bits 10–9, and bit 17 for EPR                                                                                       | Specification                                                                                                                                      |
 | Signal delay              | Cable VDO, bits 16–13                                                                                                          | Specification                                                                                                                                      |
 | Far end                   | Cable VDO, bits 19–18                                                                                                          | Specification                                                                                                                                      |
@@ -229,42 +237,11 @@ a Mac with Apple silicon in December 2026, from WhatCable's survey of 412 ports,
 | Contract                  | Property =WinningPowerSourceOption=                                                                                            | Measured                                                                                                                                           |
 | Charger offers            | Property =PowerSourceOptions= of the USB PD power source                                                                       | Specification; measured                                                                                                                            |
 | USB-C current             | The power source macOS names =TypeC=                                                                                           | Specification; measured                                                                                                                            |
-| Limit                     | Computed from /Power/ and /Charger offers/                                                                                     | This Spoon's comparison                                                                                                                            |
-| Data and video            | The active transports of the port; property =Tunneled=                                                                         | Measured                                                                                                                                           |
+| Limit                     | Calculated from /Power/ and /Charger offers/                                                                                   | Calculated by this Spoon                                                                                                                           |
+| Data and video            | The links macOS lists as active on the port; property =Tunneled=                                                               | Measured                                                                                                                                           |
 | Connections since restart | Property =ConnectionCount=                                                                                                     | Measured: one unplug and replug raised it by 1, and a count of 17 after five days matched the connections made to that port since the last restart |
 | Overcurrent events        | Property =Overcurrent Count=                                                                                                   | Measured as 0 on every port of one Mac; when it is reset is not known                                                                              |
 | Raw values                | The VDOs, =CableSpeed= and =CableGeneration=, and the port's active and supported transports                                   | The meaning of =CableGeneration= is not known                                                                                                      |
-
-* Functions
-
-| Function                          | Action                                                                                                                                                                                             |
-|-----------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| =cablesReportShow()=              | Shows the report on every connected port. Returns a promise of the ports reported on, or of =null= when no cable is connected. This is the function =bindHotkeys()= binds.                         |
-| =cableReportShow([which])=        | Shows the report on the port numbered =which=, or on every connected port when =which= is ="all"= or omitted. Returns a promise of the ports reported on, or of =null= when there is no such port. |
-| =portChoices()=                   | Returns a promise of the connected ports as chooser rows, ={text, subText, value}=, as /Choosing a port/ describes.                                                                                |
-| =portsRead()=                     | Returns a promise of every USB-C port, connected or not, as objects with the decoded fields: =number=, =connected=, =cable=, =partner=, =power= and =links=.                                       |
-| =reportText(ports)=               | Returns the report on =ports=, as =portsRead()= returns them, as plain text.                                                                                                                       |
-| =cableVdosDecode(vdos, revision)= | Decodes a cable's Discover Identity VDOs, given as numbers, as the USB Power Delivery specification defines them. =revision= is the USB PD revision the cable reported.                            |
-| =bindHotkeys(mapping)=            | Binds the key given as ={ cablesReportShow: [modifiers, key] }= to =cablesReportShow()=. A second call releases the key of the first, and any other name is an error.                              |
-
-=start()= does nothing. =stop()= releases the key and closes the report window.
-
-The ports are read only when a report is asked for, by running =/usr/sbin/ioreg= once. There is no
-watcher and no timer.
-
-* Configuration
-
-The settings are the fields of =config=, which the =config= option of =hs.spoons.use()= sets too:
-
-#+begin_src js
-hs.spoons.use("hs_usbc-gt", { config: { rawValuesShow: false } })
-#+end_src
-
-| Setting         | Default | Meaning                                                              |
-|-----------------+---------+----------------------------------------------------------------------|
-| =windowWidth=   | =760=   | The width of the report window, in points.                           |
-| =windowHeight=  | =720=   | The height of the report window, in points.                          |
-| =rawValuesShow= | =true=  | Whether each port's report ends with the raw values it was decoded from: the VDOs in hexadecimal, and the transports macOS lists as active and supported. |
 
 * Credits
 
