@@ -690,6 +690,15 @@ function cableReportShow(which) {
 }
 
 /**
+ * Show the report on every connected port. This is the function a key is bound to.
+ *
+ * @returns {Promise<object[]|null>} The ports reported on, or null when no cable is connected.
+ */
+function cablesReportShow() {
+    return cableReportShow("all")
+}
+
+/**
  * The connected ports, as rows for a chooser: `{text, subText, value}`, where `value` is what
  * cableReportShow() takes. When more than one port is connected, the first row has the value
  * "all", which reports on all of them.
@@ -721,25 +730,25 @@ function hotkeysRelease() {
 }
 
 /**
- * Bind keys to the Spoon's functions. Only `cableReportShow` can be bound.
+ * Bind keys to the Spoon's functions. Only `cablesReportShow` can be bound.
  *
- * @param {object} mapping `{cableReportShow: [modifiers, key]}`.
+ * @param {object} mapping `{cablesReportShow: [modifiers, key]}`.
  */
 function bindHotkeys(mapping) {
     const entries = Object.entries(mapping || {})
     for (const [name, binding] of entries) {
-        if (name !== "cableReportShow") {
-            throw new Error(`${SPOON_NAME}: bindHotkeys(): only cableReportShow can be bound, not ${name}`)
+        if (name !== "cablesReportShow") {
+            throw new Error(`${SPOON_NAME}: bindHotkeys(): only cablesReportShow can be bound, not ${name}`)
         }
         if (!Array.isArray(binding) || !Array.isArray(binding[0]) || typeof binding[1] !== "string") {
-            throw new Error(`${SPOON_NAME}: bindHotkeys(): cableReportShow needs [modifiers, key], such as [["cmd", "ctrl", "alt"], "u"]`)
+            throw new Error(`${SPOON_NAME}: bindHotkeys(): cablesReportShow needs [modifiers, key], such as [["cmd", "ctrl", "alt"], "u"]`)
         }
     }
     hotkeysRelease()
     for (const [, [mods, key]] of entries) {
-        const hotkey = hs.hotkey.bind(mods, key, () => cableReportShow(), null)
+        const hotkey = hs.hotkey.bind(mods, key, () => cablesReportShow(), null)
         if (hotkey) hotkeys.push(hotkey)
-        else console.error(`[${SPOON_NAME}] could not bind ${mods.join("-")} ${key} to cableReportShow`)
+        else console.error(`[${SPOON_NAME}] could not bind ${mods.join("-")} ${key} to cablesReportShow`)
     }
     return module.exports
 }
@@ -757,6 +766,7 @@ function stop() {
 module.exports = {
     config,
     cableReportShow,
+    cablesReportShow,
     portChoices,
     portsRead,
     reportText,

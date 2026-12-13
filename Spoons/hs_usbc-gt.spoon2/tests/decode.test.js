@@ -107,7 +107,7 @@ module.exports = [
         }
     },
     {
-        name: "bindHotkeys() accepts only cableReportShow",
+        name: "bindHotkeys() accepts only cablesReportShow",
         run: (t) => {
             let message = null
             try {
@@ -115,7 +115,7 @@ module.exports = [
             } catch (e) {
                 message = e.message
             }
-            t.assert.ok(message && message.includes("only cableReportShow"), `the error, got ${message}`)
+            t.assert.ok(message && message.includes("only cablesReportShow"), `the error, got ${message}`)
         }
     }
 ]

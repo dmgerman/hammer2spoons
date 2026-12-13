@@ -32,19 +32,20 @@ a cable that could carry more:
 * Installing
 
 This Spoon requires no other Spoon. The following configuration installs it, and binds ⌃⌥⌘U to
-the report on every connected port:
+=cablesReportShow()=, which shows the report on every connected cable:
 
 #+begin_src js
 hs.spoons.use("hs_usbc-gt", {
     source: "dmgerman/hammer2spoons",
     start: true,
-    hotkeys: { cableReportShow: [["cmd", "ctrl", "alt"], "u"] }
+    hotkeys: { cablesReportShow: [["cmd", "ctrl", "alt"], "u"] }
 })
 #+end_src
 
 * Choosing a port
 
-=cableReportShow()= never asks for anything. =portChoices()= returns the connected ports as rows
+The report on every connected cable needs no choice. A configuration that also offers the report
+on one port can ask for the port itself. =cableReportShow()= never asks for anything. =portChoices()= returns the connected ports as rows
 for a chooser, and the value of each row is what =cableReportShow()= takes. With
 [[https://github.com/dmgerman/hammer2spoons/tree/main/Spoons/hs_interactive-gt.spoon2][hs_interactive-gt]], a command can ask for the port with its choice reader:
 
@@ -73,7 +74,7 @@ the first row, /All connected ports/, has the value ="all"=.
 macOS numbers the ports, but does not say where each one is on the Mac. Plugging a cable in and
 watching which port appears is the quickest way to learn the numbers.
 
-* What the report can and cannot tell you
+* What the report can and cannot show
 
 The report shows what the cable's e-marker reports about the cable, and what macOS reports about
 the port. Two limits follow from that:
@@ -236,14 +237,15 @@ a Mac with Apple silicon in December 2026, from WhatCable's survey of 412 ports,
 
 * Functions
 
-| Function                   | Action                                                    |
-|----------------------------+-----------------------------------------------------------|
-| =cableReportShow([which])= | Shows the report on the port numbered =which=, or on every connected port when =which= is ="all"= or omitted. Returns a promise of the ports reported on, or of =null= when there is no such port. |
-| =portChoices()=            | Returns a promise of the connected ports as chooser rows, ={text, subText, value}=, as /Choosing a port/ describes. |
-| =portsRead()=              | Returns a promise of every USB-C port, connected or not, as objects with the decoded fields: =number=, =connected=, =cable=, =partner=, =power= and =links=. |
-| =reportText(ports)=        | Returns the report on =ports=, as =portsRead()= returns them, as plain text. |
-| =cableVdosDecode(vdos, revision)= | Decodes a cable's Discover Identity VDOs, given as numbers, as the USB Power Delivery specification defines them. =revision= is the USB PD revision the cable reported. |
-| =bindHotkeys(mapping)=     | Binds the key given as ={ cableReportShow: [modifiers, key] }= to =cableReportShow()=. A second call releases the key of the first, and any other name is an error. |
+| Function                          | Action                                                                                                                                                                                             |
+|-----------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| =cablesReportShow()=              | Shows the report on every connected port. Returns a promise of the ports reported on, or of =null= when no cable is connected. This is the function =bindHotkeys()= binds.                         |
+| =cableReportShow([which])=        | Shows the report on the port numbered =which=, or on every connected port when =which= is ="all"= or omitted. Returns a promise of the ports reported on, or of =null= when there is no such port. |
+| =portChoices()=                   | Returns a promise of the connected ports as chooser rows, ={text, subText, value}=, as /Choosing a port/ describes.                                                                                |
+| =portsRead()=                     | Returns a promise of every USB-C port, connected or not, as objects with the decoded fields: =number=, =connected=, =cable=, =partner=, =power= and =links=.                                       |
+| =reportText(ports)=               | Returns the report on =ports=, as =portsRead()= returns them, as plain text.                                                                                                                       |
+| =cableVdosDecode(vdos, revision)= | Decodes a cable's Discover Identity VDOs, given as numbers, as the USB Power Delivery specification defines them. =revision= is the USB PD revision the cable reported.                            |
+| =bindHotkeys(mapping)=            | Binds the key given as ={ cablesReportShow: [modifiers, key] }= to =cablesReportShow()=. A second call releases the key of the first, and any other name is an error.                              |
 
 =start()= does nothing. =stop()= releases the key and closes the report window.
 
