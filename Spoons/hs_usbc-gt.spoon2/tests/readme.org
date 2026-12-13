@@ -19,6 +19,6 @@ tests/run tests/decode.test.js                     # the given files, asking on 
 
 =tests/decode.test.js= checks the decoding of the cable VDOs against a real cable and against an
 active optical cable built bit by bit from the USB PD specification, and checks the text report on
-a port whose cable has no e-marker. It also reads the Mac's own ports, which needs at least one
-USB-C port. None of the tests opens a window or a chooser, so the report window and the chooser
-are tried by hand.
+a port whose cable has no e-marker. It also reads the Mac's own ports and their chooser rows,
+which needs at least one USB-C port. None of the tests opens a window, so the report window is
+tried by hand.

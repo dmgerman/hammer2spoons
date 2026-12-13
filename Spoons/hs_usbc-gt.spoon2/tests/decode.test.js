@@ -92,43 +92,18 @@ module.exports = [
         }
     },
     {
-        name: "cableReportShow() without a port asks through hs_interactive-gt's choice reader, one row per connected port, and a cancel returns null",
+        name: "portChoices() gives one row per connected port, with All connected ports first when there are several",
         timeout: 10,
         run: async (t) => {
-            const interactive = hs.spoons["hs_interactive-gt"]
-            const original = interactive.readers.choice.prompted
-            const calls = []
-            interactive.readers.choice.prompted = (context, parameter) => {
-                calls.push(parameter)
-                return interactive.CANCEL
-            }
-            t.cleanup(() => { interactive.readers.choice.prompted = original })
-
             const connected = (await t.spoon.portsRead()).filter((p) => p.connected)
-            if (!connected.length) t.skip("no USB-C cable is connected")
-            const result = await t.spoon.cableReportShow()
-            t.assert.equal(result, null, "the result of a cancel")
-            t.assert.equal(calls.length, 1, "calls of the choice reader")
-            const values = calls[0].choices.map((c) => c.value)
+            const choices = await t.spoon.portChoices()
             const expected = connected.map((p) => p.number)
             if (expected.length > 1) expected.unshift("all")
-            t.assert.equal(values.join(","), expected.join(","), "the rows' values")
-            t.assert.equal(calls[0].placeholder, "USB-C port", "the placeholder")
-        }
-    },
-    {
-        name: "portReader is a reader that gives the chosen port's number",
-        timeout: 10,
-        run: async (t) => {
-            const interactive = hs.spoons["hs_interactive-gt"]
-            const original = interactive.readers.choice.prompted
-            interactive.readers.choice.prompted = (context, parameter) => parameter.choices[parameter.choices.length - 1].value
-            t.cleanup(() => { interactive.readers.choice.prompted = original })
-
-            const connected = (await t.spoon.portsRead()).filter((p) => p.connected)
-            if (!connected.length) t.skip("no USB-C cable is connected")
-            const read = await interactive.readerRun(t.spoon.portReader)
-            t.assert.equal(read, connected[connected.length - 1].number, "the port read")
+            t.assert.equal(choices.map((c) => c.value).join(","), expected.join(","), "the rows' values")
+            for (const choice of choices) {
+                t.assert.equal(typeof choice.text, "string", "a row's text")
+                t.assert.equal(typeof choice.subText, "string", "a row's subText")
+            }
         }
     },
     {

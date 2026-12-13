@@ -14,7 +14,6 @@
 // process, which took about 20 ms and printed about 100 KB on 2026-12-13.
 
 const SPOON_NAME = "hs_usbc-gt"
-const DOCUMENTATION = "https://github.com/dmgerman/hammer2spoons/tree/main/Spoons"
 
 const IOREG = "/usr/sbin/ioreg"
 // -a prints a property list, -l includes the properties of every entry in each subtree, -r -c
@@ -27,16 +26,6 @@ const IOREG_ARGUMENTS = ["-a", "-l", "-r", "-c", "IOPort", "-w0"]
 const DATA_MARKER = "hs_usbc-gt-data:"
 
 const MESSAGE_HANDLER = "usbc"
-
-/**
- * The Spoon `name`, which this Spoon cannot work without. Throws, naming the Spoon and referring
- * to its documentation, when it is not loaded.
- */
-function spoonRequired(name) {
-    const spoon = hs.spoons[name]
-    if (spoon) return spoon
-    throw new Error(`${SPOON_NAME} needs ${name}, which is not loaded. See ${DOCUMENTATION}/${name}.spoon2`)
-}
 
 function alert(message) {
     hs.ui.alert(message).duration(2).show()
@@ -672,20 +661,15 @@ function reportWindowShow(ports, which) {
 
 // MARK: - Functions
 
-// The ports that portReader() offered, kept for the _cableReportShow() call that follows it, so
-// that one report runs ioreg once. Taken, and cleared, by that call.
-let portsJustRead = null
-
 /**
- * Show the report on one USB-C port, or on all of them. Never prompts.
+ * Show the report on one USB-C port, or on every connected port.
  *
- * @param {number|string} which A port number, or "all" for every connected port.
+ * @param {number|string} [which] A port number, or "all", which is the default.
  * @returns {Promise<object[]|null>} The ports reported on, or null when there is no such port.
  */
-function _cableReportShow(which) {
-    const read = portsJustRead ? Promise.resolve(portsJustRead) : portsRead()
-    portsJustRead = null
-    return read.then((ports) => {
+function cableReportShow(which) {
+    if (which === undefined) which = "all"
+    return portsRead().then((ports) => {
         const selected = portsSelect(ports, which)
         if (!selected.length) {
             alert(which === "all" ? "No USB-C cable is connected" : `No USB-C port ${which}`)
@@ -701,21 +685,15 @@ function _cableReportShow(which) {
 }
 
 /**
- * A reader of hs_interactive-gt that asks for a connected USB-C port, through its choice reader.
- * When more than one port is connected, the first row chooses all of them.
+ * The connected ports, as rows for a chooser: `{text, subText, value}`, where `value` is what
+ * cableReportShow() takes. When more than one port is connected, the first row chooses all of
+ * them.
  *
- * @returns {Promise<number|string|undefined>} A port number, "all", or what the choice reader
- *          returns when it is cancelled. Undefined when nothing is connected, which
- *          hs_interactive-gt treats as a cancel.
+ * @returns {Promise<object[]>} The rows; none when nothing is connected.
  */
-function portReader(context, parameter, snap) {
-    const interactive = spoonRequired("hs_interactive-gt")
+function portChoices() {
     return portsRead().then((ports) => {
         const connected = ports.filter((p) => p.connected)
-        if (!connected.length) {
-            alert("No USB-C cable is connected")
-            return undefined
-        }
         const choices = connected.map((port) => ({
             text: portTitle(port),
             subText: usageSummary(port),
@@ -724,32 +702,8 @@ function portReader(context, parameter, snap) {
         if (connected.length > 1) {
             choices.unshift({ text: "All connected ports", subText: connected.map((p) => `port ${p.number}`).join(", "), value: "all" })
         }
-        return Promise.resolve(interactive.readers.choice.prompted(context,
-            Object.assign({ placeholder: "USB-C port" }, parameter, { choices: choices }), snap))
-            .then((chosen) => {
-                portsJustRead = typeof chosen === "number" || chosen === "all" ? ports : null
-                return chosen
-            })
-    }).catch((e) => {
-        alert(e.message)
-        console.error(`[${SPOON_NAME}] ${e.message}`)
-        return undefined
+        return choices
     })
-}
-
-let cableReportShowCreated = null
-
-/**
- * The exported form of _cableReportShow(), which asks for the port when it is omitted. Created
- * on the first call rather than when the Spoon loads, because hs_interactive-gt may be loaded
- * after this Spoon's file is read.
- */
-function cableReportShow(...args) {
-    if (!cableReportShowCreated) {
-        cableReportShowCreated = spoonRequired("hs_interactive-gt")
-            .interactiveFunctionCreate(_cableReportShow, [{ name: "port", reader: portReader }])
-    }
-    return cableReportShowCreated(...args)
 }
 
 // MARK: - Hotkeys and lifecycle
@@ -786,8 +740,6 @@ function bindHotkeys(mapping) {
 }
 
 function start() {
-    // Checked here, so that a missing Spoon is reported when this one starts.
-    spoonRequired("hs_interactive-gt")
     return module.exports
 }
 
@@ -800,7 +752,7 @@ function stop() {
 module.exports = {
     config,
     cableReportShow,
-    portReader,
+    portChoices,
     portsRead,
     reportText,
     cableVdosDecode,

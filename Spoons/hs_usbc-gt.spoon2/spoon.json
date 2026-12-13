@@ -2,7 +2,7 @@
     "name": "hs_usbc-gt",
     "author": "Daniel German <dmg@turingmachine.org>",
     "license": "MIT - https://opensource.org/licenses/MIT",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Reports what each connected USB-C cable can do, as its e-marker describes it, with the power the charger offers and the data and video links using the port, chosen from a list of the connected ports.",
     "minimumHSVersion": "1.0.0-beta.4"
 }
