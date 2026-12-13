@@ -18,6 +18,21 @@ tests/run tests/selftest/harness.test.js           # the given files, asking on 
 
 Run only the files a change can affect.
 
+=tests/separate/= holds tests that =make test= leaves out, run by naming them:
+
+#+begin_src sh
+make test TESTS=tests/separate/main-display-fullscreen.test.js
+#+end_src
+
+=main-display-fullscreen.test.js= chooses a TextEdit document behind Chess in fullscreen on the
+main display, with =fullscreenScreenSkip=. It starts Chess and TextEdit and quits them at the
+end, and is skipped when either is already running. It fails, marked as the known issue
+hammer2spoons-7fx: about 0.4 s after the document is focused, macOS shows the main display's
+desktop and gives the focus to the application at the front of it. On 2026-12-13 the same choice
+made by hand, from the chooser and with a key, with applications running for days, worked; what
+differs in the test is that Chess and TextEdit have just been started. It is kept for working on
+that difference.
+
 * The copy under test
 
 The Spoon writes no files, so the copy needs no =tests/spoon.js=.

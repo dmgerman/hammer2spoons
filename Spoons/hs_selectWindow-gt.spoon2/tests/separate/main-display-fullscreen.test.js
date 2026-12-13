@@ -8,8 +8,16 @@
 // does not keep active: Chess is the fullscreen window and a TextEdit document the chosen window.
 // Each is started here and quit at the end. The test is skipped when either is already running,
 // so that it never quits one in use.
+//
+// It is kept out of make test, in tests/separate/, because the failure happens only here: the user
+// chose a window behind a fullscreen window on the main display, both from the chooser and with
+// windowPreviousSelect() on a key, with applications that had been running for days, and the
+// focus stayed and the main display kept the fullscreen window (2026-12-13). What differs here is
+// that Chess and TextEdit have just been started. Run it alone:
+//
+//     make test TESTS=tests/separate/main-display-fullscreen.test.js
 
-const { focus, previousGuard } = require("./chooser.js")
+const { focus, previousGuard } = require("../chooser.js")
 
 const CHESS = "com.apple.Chess"
 const TEXTEDIT = "com.apple.TextEdit"
