@@ -111,3 +111,25 @@ and spell out what was done rather than leaving the reader to reconstruct it:
 
 This matters most in issue drafts and readmes, where the reader has none of the context that
 made the short version legible to whoever wrote it.
+
+## Menus
+
+These rules apply to the menus a Spoon gives its menu bar item, through `hs.menubar`'s
+`setMenu()`. The user agreed them on 2026-12-13, when hs_network-gt's menu was reorganized
+(hammer2spoons-t62); the other Spoons' menus are brought in line as they are worked on.
+
+1. **A toggle is a checkmark.** Its title names what it turns on, and does not change: `Alerts`,
+   checked when alerts are on. A title that flips between `Pause alerts` and `Resume alerts`
+   has to be read to learn the state, and reads as an action rather than a setting.
+2. **Settings are grouped by scope, under a greyed heading.** A heading is a disabled item. The
+   scope's name goes in the heading, not in every item under it: under a heading `salab`, the
+   toggle is `Alerts`, not `Alerts on salab`. A tooltip on the heading can describe what the
+   group's settings add up to.
+3. **A submenu that chooses a value shows the current value in its title:** `Delta: 500 MiB`,
+   so it does not have to be opened to be read. The value chosen is checked inside it.
+4. **A long list goes into a submenu,** such as the totals of every network seen, so that the
+   top level holds what is used often.
+
+Information comes first, then actions, then the settings, each group separated by a line.
+`hs.menubar` items have `title`, `checked`, `disabled`, `menu` (a submenu), `icon`, `tooltip`,
+`color`, `shortcut` and `fn`; there is no mixed state, no indentation and no alternate item.
