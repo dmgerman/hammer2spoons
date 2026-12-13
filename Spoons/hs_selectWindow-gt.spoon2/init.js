@@ -69,8 +69,8 @@ const config = {
     // Largest the picture may be, as a fraction of the usable screen height. A maximum, not
     // a target: a snapshot smaller than this is drawn at its own size rather than enlarged.
     thumbnailHeightRatio: 0.4,
-    // How far down the screen the top of the picture sits, as a fraction of screen height, when
-    // the chooser's own frame cannot be read: before it is shown, chooser.frame is null.
+    // How far down the screen the top of the picture sits, as a fraction of screen height, while
+    // the chooser is not open: only an open chooser's frame is read.
     thumbnailTopRatio: 0.12,
     // Gap between the picture and the chooser, in points.
     thumbnailGap: 12,
@@ -341,9 +341,9 @@ function firstRecordPerApplication() {
  *
  * Hammerspoon 1 read the chooser's own y by searching hs.window.allWindows() for
  * Hammerspoon's "Chooser" window, which costs about 0.1 s. chooserGeometry() reads the
- * chooser's frame instead, which hs.chooser reports while it is visible (Hammerspoon 2 issue
- * #449). Before it is shown, the position is computed from the screen and the chooser's width
- * fraction, and config.thumbnailTopRatio sets the height it sits at.
+ * chooser's frame instead (Hammerspoon 2 issue #449), while the chooser is open. Before it is
+ * shown, the position is computed from the screen and the chooser's width fraction, and
+ * config.thumbnailTopRatio sets the height it sits at.
  */
 function thumbnailFrame(image) {
     const screen = hs.screen.main() || hs.screen.primary()
@@ -706,9 +706,10 @@ function chooserWidth() {
 /**
  * Where the chooser is on screen.
  *
- * An open chooser gives its frame, in screen coordinates. Before it is shown there is no
- * frame, and the position is computed instead: hs.chooser centres a window of config.width,
- * and config.thumbnailTopRatio stands for its height on the screen.
+ * An open chooser gives its frame, in screen coordinates. A chooser that is not open also has
+ * a frame, but it is on the main screen before the first show and where it was last shown after
+ * that, so it is not read. The position is computed instead: hs.chooser centres a window of
+ * config.width, and config.thumbnailTopRatio stands for its height on the screen.
  */
 function chooserGeometry(area) {
     const frame = chooser && chooser.isVisible ? chooser.frame : null

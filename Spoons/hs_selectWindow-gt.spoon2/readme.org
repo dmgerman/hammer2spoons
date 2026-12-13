@@ -392,7 +392,7 @@ hs.spoons.use("hs_selectWindow-gt", { config: { showThumbnail: true } })
 | =singleRowSwitch=          |   false | Whether a chooser with a single row switches to it at once, without being shown              |
 | =showThumbnail=            |   false | Whether the thumbnail is shown when the chooser opens                                        |
 | =thumbnailHeightRatio=     |     0.4 | Largest height of the thumbnail, as a fraction of the screen                                 |
-| =thumbnailTopRatio=        |    0.12 | The thumbnail's top, as a fraction of the screen, when the chooser's position cannot be read |
+| =thumbnailTopRatio=        |    0.12 | The thumbnail's top, as a fraction of the screen, while the chooser is not open              |
 | =thumbnailGap=             |      12 | Space between the thumbnail and the chooser, in points                                       |
 | =persistentThumbnailCache= |   false | Keep snapshots after the chooser closes                                                      |
 | =thumbnailToggleKey=       |   "tab" | Key that turns the thumbnail on and off                                                      |

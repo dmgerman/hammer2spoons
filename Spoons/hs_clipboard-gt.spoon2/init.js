@@ -622,9 +622,10 @@ function revealKeysDisable() {
 /**
  * Where the chooser is, so the preview can sit beside it.
  *
- * An open chooser gives its frame, in screen coordinates. Before it is shown there is no
- * frame, and the position is computed instead: hs.chooser centres a window of the configured
- * width, and config.previewTopRatio stands for its height on the screen.
+ * An open chooser gives its frame, in screen coordinates. A chooser that is not open also has
+ * a frame, but it is on the main screen before the first show and where it was last shown after
+ * that, so it is not read. The position is computed instead: hs.chooser centres a window of the
+ * configured width, and config.previewTopRatio stands for its height on the screen.
  */
 function chooserGeometry(area) {
     const frame = chooser && chooser.isVisible ? chooser.frame : null
