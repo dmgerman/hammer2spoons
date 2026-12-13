@@ -50,6 +50,10 @@ const config = {
     // The size a label starts at. It shrinks, as far as labelSizeFloor, until it fits.
     labelSize: 15,
     labelSizeFloor: 9,
+    // An option's title, drawn on a line of its own above the label. Null uses labelColor
+    // and labelSize. A title too wide for its line is drawn smaller, as far as labelSizeFloor.
+    titleColor: null,
+    titleSize: null,
     // A font's PostScript name, not its display name — "Helvetica-Bold", not "Helvetica
     // Bold". Null draws in the system font. Used for a button's label and for the
     // presenter's letters alike.
@@ -231,6 +235,11 @@ function tintedImage(image, hex) {
     return tinted || image
 }
 
+/** The number of words in a text, separated by spaces or line breaks. */
+function wordCount(text) {
+    return String(text).split(/\s+/).filter(Boolean).length
+}
+
 /**
  * Break a label into lines that fit a width, measuring as it goes.
  *
@@ -238,6 +247,9 @@ function tintedImage(image, hex) {
  * carrying, so the wrapping is done against the font actually being drawn rather than
  * against a character count. A single word too long for the line is left alone, for
  * `textLineBreak` to truncate.
+ *
+ * A line break in the label is kept: each line of the label is wrapped on its own, so that a
+ * label such as "Output\nSpeakers" keeps "Output" on a line of its own.
  *
  * @param {object} canvas The canvas holding the element.
  * @param {number} index The text element's index, whose font attributes are measured with.
@@ -247,22 +259,25 @@ function tintedImage(image, hex) {
  * @returns {Array} The lines.
  */
 function wrapToWidth(canvas, index, text, maxWidth, maxLines) {
-    const words = String(text).split(/\s+/).filter(Boolean)
     const lines = []
-    let line = ""
 
-    for (const word of words) {
-        const candidate = line ? line + " " + word : word
-        const measured = canvas.minimumTextSize(index, candidate)
-        if (!line || (measured.w || 0) <= maxWidth) {
-            line = candidate
-            continue
+    for (const written of String(text).split("\n")) {
+        const words = written.split(/\s+/).filter(Boolean)
+        let line = ""
+        for (const word of words) {
+            const candidate = line ? line + " " + word : word
+            const measured = canvas.minimumTextSize(index, candidate)
+            if (!line || (measured.w || 0) <= maxWidth) {
+                line = candidate
+                continue
+            }
+            lines.push(line)
+            if (lines.length >= maxLines) return lines
+            line = word
         }
-        lines.push(line)
+        if (line) lines.push(line)
         if (lines.length >= maxLines) return lines
-        line = word
     }
-    if (line && lines.length < maxLines) lines.push(line)
     return lines
 }
 
@@ -279,10 +294,11 @@ function wrapToWidth(canvas, index, text, maxWidth, maxLines) {
  * @param {string} text The label.
  * @param {object} box `{w, h}` the label has to fit inside.
  * @param {number} maxLines How many lines to allow.
+ * @param {number} [startSize] The size to start at. Defaults to config.labelSize.
  * @returns {object} `{text, fontSize, height}` — the text with its line breaks in place.
  */
-function labelFit(canvas, index, text, box, maxLines) {
-    let fontSize = config.labelSize
+function labelFit(canvas, index, text, box, maxLines, startSize) {
+    let fontSize = startSize || config.labelSize
 
     for (;;) {
         canvas.setElementAttribute(index, "textSize", fontSize)
@@ -295,7 +311,10 @@ function labelFit(canvas, index, text, box, maxLines) {
         const laid = lines.join("\n")
         const measured = canvas.minimumTextSize(index, laid)
 
-        const fits = (measured.w || 0) <= box.w && (measured.h || 0) <= box.h
+        // Wrapping stops at maxLines, and drops the words that did not fit by then; a label
+        // that lost words does not fit, so the font is made smaller instead.
+        const complete = maxLines === 1 || wordCount(laid) === wordCount(text)
+        const fits = complete && (measured.w || 0) <= box.w && (measured.h || 0) <= box.h
         if (fits || fontSize <= config.labelSizeFloor) {
             return { text: laid, fontSize: fontSize, height: measured.h || fontSize }
         }
@@ -313,15 +332,20 @@ function labelFit(canvas, index, text, box, maxLines) {
  * element, centred by `textAlignment`, wrapped and shrunk against `minimumTextSize`, and
  * truncated by `textLineBreak` if it still will not fit.
  *
- * @param {object} spec `{background, image, tint, label, labelColor}`. `image` is an
- *        HSImage and `tint` a colour to recolour it to, for a template image such as an
- *        SF Symbol. Any may be omitted; a button with neither icon nor label is a plain
- *        coloured square.
+ * A title, on a tile without an icon, is a second text element on one line above the label.
+ * Each is fitted on its own, the title to the width and the label to the room left beneath it,
+ * and the two are centred together.
+ *
+ * @param {object} spec `{background, image, tint, label, labelColor, title, titleColor,
+ *        titleSize}`. `image` is an HSImage and `tint` a colour to recolour it to, for a
+ *        template image such as an SF Symbol. Any may be omitted; a button with neither icon
+ *        nor label is a plain coloured square. `title` is drawn only without `image`.
  * @returns {object} An HSImage, or null when the canvas cannot render.
  */
 function tileImage(spec) {
     const size = config.tileSize
     const hasLabel = spec.label !== undefined && spec.label !== null && spec.label !== ""
+    const hasTitle = !spec.image && spec.title !== undefined && spec.title !== null && spec.title !== ""
     const elements = [{
         type: "rectangle",
         action: "fill",
@@ -372,20 +396,56 @@ function tileImage(spec) {
         })
     }
 
+    const titleIndex = elements.length
+    const titleSize = spec.titleSize || config.titleSize || config.labelSize
+    if (hasTitle) {
+        elements.push({
+            type: "text",
+            text: spec.title,
+            textSize: titleSize,
+            textFont: config.font || undefined,
+            textColor: canvasColor(spec.titleColor || config.titleColor, spec.labelColor || config.labelColor),
+            textAlignment: "center",
+            textLineBreak: "truncateTail",
+            frame: band
+        })
+    }
+
     const canvas = hs.canvas.create({ x: 0, y: 0, w: size, h: size })
     canvas.appendElements(elements)
 
-    if (hasLabel) {
-        // Measured now that the element exists: minimumTextSize reads the font from it.
-        const laid = labelFit(canvas, labelIndex, spec.label, band, maxLines)
+    // The title is fitted first, to one line; the label then gets the room left beneath it.
+    const gap = 2
+    const title = hasTitle ? labelFit(canvas, titleIndex, spec.title, band, 1, titleSize) : null
+    const labelBand = title
+        ? { x: band.x, y: band.y + title.height + gap, w: band.w, h: band.h - title.height - gap }
+        : band
+
+    // Measured now that the element exists: minimumTextSize reads the font from it.
+    const laid = hasLabel ? labelFit(canvas, labelIndex, spec.label, labelBand, maxLines) : null
+    if (laid) {
         canvas.setElementAttribute(labelIndex, "text", laid.text)
         canvas.setElementAttribute(labelIndex, "textSize", laid.fontSize)
-        // Sits on the bottom edge beneath an icon, and centred in the tile without one.
-        const top = spec.image
-            ? size - 2 - laid.height
-            : band.y + (band.h - laid.height) / 2
-        canvas.setElementAttribute(labelIndex, "frame",
-            { x: band.x, y: Math.max(band.y, top), w: band.w, h: laid.height })
+    }
+
+    if (spec.image) {
+        // Sits on the bottom edge beneath an icon.
+        if (laid) {
+            canvas.setElementAttribute(labelIndex, "frame",
+                { x: band.x, y: Math.max(band.y, size - 2 - laid.height), w: band.w, h: laid.height })
+        }
+    } else {
+        // Without an icon, the title and the label are centred in the tile together.
+        const total = (title ? title.height : 0) + (title && laid ? gap : 0) + (laid ? laid.height : 0)
+        let y = Math.max(band.y, band.y + (band.h - total) / 2)
+        if (title) {
+            canvas.setElementAttribute(titleIndex, "textSize", title.fontSize)
+            canvas.setElementAttribute(titleIndex, "frame", { x: band.x, y: y, w: band.w, h: title.height })
+            y += title.height + gap
+        }
+        if (laid) {
+            canvas.setElementAttribute(labelIndex, "frame", { x: band.x, y: y, w: band.w, h: laid.height })
+        }
     }
 
     const image = canvas.imageFromCanvas()
@@ -424,6 +484,7 @@ function buttonImage(button, options) {
     // Added only when set, so that the options without one keep the names they were saved
     // under.
     if (button.symbolColor) parts.push(button.symbolColor)
+    if (button.title) parts.push("title:" + button.title, button.titleColor || "", button.titleSize || "")
     const key = parts.join("|")
 
     if (tileCache.has(key)) return tileCache.get(key)
@@ -504,11 +565,11 @@ function producedResolve(value, button) {
     }
 
     if (typeof value === "string") {
-        return Promise.resolve(tileImage({
+        return Promise.resolve(tileImage(Object.assign(titleFields(button), {
             label: value,
             background: button.background,
             labelColor: button.labelColor
-        }))
+        })))
     }
 
     // An HSImage. Identified by behaviour rather than by type name, so a caller can hand
@@ -521,6 +582,11 @@ function producedResolve(value, button) {
     delete spec.imageProvider
     const iconSpec = spec.icon || (spec.app ? "bundle:" + spec.app : null)
     return buttonDraw(spec, iconSpec)
+}
+
+/** A button's title and its style, for tileImage(). */
+function titleFields(button) {
+    return { title: button.title, titleColor: button.titleColor, titleSize: button.titleSize }
 }
 
 /**
@@ -541,11 +607,11 @@ function buttonRender(button, iconSpec) {
     // no icon and getting none is a complete drawing, not a failed one.
     if (!iconSpec) {
         return Promise.resolve({
-            image: tileImage({
+            image: tileImage(Object.assign(titleFields(button), {
                 background: button.background,
                 label: label,
                 labelColor: button.labelColor
-            }),
+            })),
             complete: true
         })
     }
@@ -554,11 +620,11 @@ function buttonRender(button, iconSpec) {
     if (!image) {
         console.error(`[hs_menu-gt] icon not found: ${iconSpec}`)
         return Promise.resolve({
-            image: tileImage({
+            image: tileImage(Object.assign(titleFields(button), {
                 background: button.background,
                 label: hasLabel ? label : "?",
                 labelColor: button.labelColor
-            }),
+            })),
             complete: false
         })
     }
@@ -1231,6 +1297,14 @@ function screenColor(value, fallback) {
     return Object.assign({}, color, { alpha: color.alpha * alphaFactor() })
 }
 
+// The symbols typed with shift on a US or Canadian English keyboard, and the key each is on. An
+// option whose `key` is one of them is bound on screen as shift and that key.
+const SHIFTED_SYMBOLS = {
+    "~": "`", "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8",
+    "(": "9", ")": "0", "_": "-", "+": "=", "{": "[", "}": "]", "|": "\\", ":": ";", "\"": "'",
+    "<": ",", ">": ".", "?": "/"
+}
+
 // The canvas holds the panel first, then two elements per button: its tile and its letter.
 const tileElement = (index) => 1 + index * 2
 
@@ -1372,8 +1446,11 @@ function screenPresenter() {
             keysTake = () => {
                 letters.forEach((letter, index) => {
                     if (!letter) return
-                    const modifiers = letter !== letter.toLowerCase() ? ["shift"] : []
-                    const key = letter.toLowerCase()
+                    // A symbol typed with shift, such as "+", is bound as shift and the key
+                    // it is on, "=": hs.hotkey has no key named "+".
+                    const unshifted = SHIFTED_SYMBOLS[letter]
+                    const modifiers = unshifted || letter !== letter.toLowerCase() ? ["shift"] : []
+                    const key = unshifted || letter.toLowerCase()
 
                     bind(modifiers, key, () => session.down(index), () => session.up(index))
                     if (session.hasAlt(index)) {

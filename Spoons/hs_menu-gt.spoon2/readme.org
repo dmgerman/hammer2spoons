@@ -76,6 +76,9 @@ field is optional. An option with none of them is drawn as an empty square.
 | =label=          | Text drawn on the option, beneath the icon.                          |
 | =icon=           | The picture. See /Icons/.                                            |
 | =hideLabel=      | When true, the icon is drawn without the label.                      |
+| =title=          | A line above the label, in its own style. Not drawn with an icon.    |
+| =titleColor=     | Colour of the title, as a hex string. Overrides =config.titleColor=. |
+| =titleSize=      | Size the title starts at. Overrides =config.titleSize=.              |
 | =key=            | The letter that selects the option. Assigned when omitted; see /Letters/. |
 | =command=        | Name of the command a short press runs. Requires hs_interactive-gt.  |
 | =args=           | Arguments passed to =command=.                                       |
@@ -97,6 +100,20 @@ field is optional. An option with none of them is drawn as an empty square.
 | =imageProvider=  | A function that draws the option's picture. See /Options whose picture changes/. |
 | =stateProvider=  | A function returning what the option's picture depends on.           |
 | =updateInterval= | Seconds between calls to =stateProvider=.                            |
+
+A =label= is drawn on up to three lines, wrapped at spaces. A line break in it starts a new line,
+so ="Output\nSpeakers"= keeps "Output" on a line of its own. A label that needs more room is drawn
+smaller, down to =labelSizeFloor=.
+
+A =title= is drawn on one line above the label, in its own colour and size: =titleColor= and
+=titleSize= on the option, or =config.titleColor= and =config.titleSize=, which default to the
+label's. A title too wide for its line is drawn smaller. The label is fitted to the room left
+beneath it, and the two are centred together. An option with an icon has room for only one line
+of text beneath the icon, so its title is not drawn.
+
+#+begin_src js
+{ title: "Output", label: "Speakers", command: "audio-output-select" }
+#+end_src
 
 A short press runs the first of =fn=, =command=, =app= and =url= that the option has. A long
 press runs the first of =altFn=, =altCommand=, =app= and =url=. A short press of an option with
@@ -419,7 +436,8 @@ most for a menu whose contents are computed.
 
 =key= may be a capital letter, such as =key: "A"=. Letters assigned automatically are always
 lower case, so an option's letter does not change case as the menu grows. Digits and the names
-of other keys, such as ="space"= or ="["=, can be given as =key= too.
+of other keys, such as ="space"= or ="["=, can be given as =key= too. A symbol typed with shift on a US or
+Canadian English keyboard, such as ="+"= or ="?"=, is pressed with shift, as a capital letter is.
 
 * Presses
 
@@ -507,6 +525,8 @@ hs.spoons.use("hs_menu-gt", { config: { tileSize: 96 } })
 | =labelColor=       | =#F0F0F0=                  | Colour of a label.                          |
 | =labelSize=        | 15                         | Size a label starts at. A long label is drawn smaller. |
 | =labelSizeFloor=   | 9                          | The smallest size a label is drawn at. A label that still does not fit is cut short. |
+| =titleColor=       | null                       | Colour of an option's title. Null uses =labelColor=. |
+| =titleSize=        | null                       | Size an option's title starts at. Null uses =labelSize=. |
 | =font=             | Helvetica                  | Font of the labels and letters.             |
 | =symbolColor=      | =#FFFFFF=                  | Colour SF Symbols are drawn in.             |
 | =alpha=            | 0.8                        | Opacity of the on-screen menu.              |
