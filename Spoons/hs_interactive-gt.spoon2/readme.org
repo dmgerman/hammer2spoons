@@ -21,6 +21,9 @@ Its main features are these:
   with a chooser or a dialog suited to the argument. /Readers/ describes them.
 - *The command chooser.* It lists every command with its description and the key bound to it,
   the most recently used first.
+- *Searching with several words and regular expressions.* In every chooser of this Spoon, each
+  word typed must match, in any order, and each word is a regular expression. /Searching a
+  chooser/ describes the rules.
 - *Keys bound to command names.* A key is bound to a command's name rather than to a function.
   A command can therefore be redefined, or defined after its key is bound, without binding the key
   again.
@@ -186,6 +189,59 @@ interactive.define({
 })
 #+end_src
 
+* Searching a chooser
+
+Every chooser of this Spoon, the command chooser and the choosers of the readers, matches what is
+typed by the following rules. Other Spoons that build a chooser can use the same rules, through
+=choicesFilterCreate()=.
+
+1. The query is split into tokens at spaces. A row is listed only when it matches every token, in
+   any order: =mail chrome= lists the rows that contain both /mail/ and /chrome/.
+2. Each token is a regular expression, in JavaScript's syntax, and case is ignored: =^kit= lists
+   the rows that start with /kit/. A token that is not a valid expression, such as =(= or =c++=,
+   is matched as literal text, so that the list keeps narrowing while an expression is being
+   typed.
+3. A token in double quotes is literal text, not an expression, and may contain spaces:
+   ="c++ notes"= matches exactly that text. Inside the quotes, the escapes of a JavaScript string
+   apply, such as =\"= for a double quote and =\\= for a backslash. A quote that is not closed
+   takes the rest of the query.
+4. A token may match a row's first line or, in the choosers that search it, its second line. The
+   command chooser and the readers' choosers search both lines.
+5. A chooser can declare /fields/, each with a prefix: a token that starts with the prefix and a
+   colon, such as =a:chrome= or =a:"Google Chrome"=, must match that field of the row. The
+   chooser's empty search field lists its prefixes, as in /Window (a: application, t: title)/. A
+   prefix the chooser does not declare is part of an ordinary token, so =https://example.com= is
+   not taken for a field. The choosers of this Spoon declare no fields; a command declares them for
+   =readers.choice= with its =fields= option.
+
+** choicesFilterCreate(rows, [options])
+
+=choicesFilterCreate()= returns the function that =chooser.setChoices()= takes in place of an
+array. The chooser calls it with the query each time the query changes, and lists the rows it
+returns, those that match by the rules above.
+
+#+begin_src js
+const interactive = hs.spoons["hs_interactive-gt"]
+const fields = { a: { name: "application", text: (row) => row.application } }
+const chooser = hs.chooser.create()
+chooser.placeholder = interactive.placeholderFieldsAdd("Window", fields)
+chooser.setChoices(interactive.choicesFilterCreate(rows, { searchSubText: true, fields: fields }))
+#+end_src
+
+=rows= is an array of the chooser's rows, or a function that returns them, which is called for
+each query, for rows that change while the chooser is open. The options are:
+
+| Option          | Default | Effect                                                                                                                                                              |
+|-----------------+---------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| =searchSubText= | =false= | Whether a token without a prefix may match a row's =subText=.                                                                                                       |
+| =fields=        | none    | The fields, by prefix. Each is ={name, text}=: =name= is listed in the placeholder, and =text(row)= returns the part of the row that the field's tokens must match. |
+
+=placeholderFieldsAdd(placeholder, fields)= returns the placeholder followed by the fields'
+prefixes and names, as rule 5 shows.
+
+The chooser's own =searchSubText= setting has no effect on a chooser given a function, which is
+why it is an option here.
+
 * Readers
 
 A reader obtains the value of an argument. Each reader provides up to three /variants/, and an
@@ -244,17 +300,18 @@ cancelled.
 ** Narrowing what a chooser lists
 
 The =prompted= readers read options from the argument's entry. Some options leave choices out of
-the chooser, =placeholder= sets the text shown in the chooser's empty search field, and =choices=
-and =empty= supply the list of =readers.choice=:
+the chooser, =placeholder= sets the text shown in the chooser's empty search field, =choices= and
+=empty= supply the list of =readers.choice=, and =fields= declares its fields:
 
-| Option              | Reader                        | Default    | Effect                                          |
-|---------------------+-------------------------------+------------+-------------------------------------------------|
-| =includeCurrent=    | window and screen             | true       | false leaves out the window or screen the command started on. |
-| =includeFullscreen= | screen                        | true       | false leaves out screens showing a fullscreen window. |
-| =includeNonStandard= | window                      | false      | true also lists windows that are not standard, such as dialogs, panels and palettes. |
-| =placeholder=       | window, application, screen and choice | the reader's name | The text in the chooser's empty search field, such as ="Window to swap with"=. |
-| =choices=           | choice                        | none       | The rows, as ={text, subText, value}=, or a function of the snapshot that returns them. The chosen row's =value= is the argument. |
-| =empty=             | choice                        | "Nothing to choose" | The alert shown when =choices= is empty. |
+| Option               | Reader                                 | Default             | Effect                                                                                                                            |
+|----------------------+----------------------------------------+---------------------+-----------------------------------------------------------------------------------------------------------------------------------|
+| =includeCurrent=     | window and screen                      | true                | false leaves out the window or screen the command started on.                                                                     |
+| =includeFullscreen=  | screen                                 | true                | false leaves out screens showing a fullscreen window.                                                                             |
+| =includeNonStandard= | window                                 | false               | true also lists windows that are not standard, such as dialogs, panels and palettes.                                              |
+| =placeholder=        | window, application, screen and choice | the reader's name   | The text in the chooser's empty search field, such as ="Window to swap with"=.                                                    |
+| =choices=            | choice                                 | none                | The rows, as ={text, subText, value}=, or a function of the snapshot that returns them. The chosen row's =value= is the argument. |
+| =empty=              | choice                                 | "Nothing to choose" | The alert shown when =choices= is empty.                                                                                          |
+| =fields=             | choice                                 | none                | The chooser's fields, by prefix, as /Searching a chooser/ describes: ={k: {name: "kind", text: (row) => row.kind}}=.              |
 
 A command that moves a window to another screen sets =includeCurrent= and =includeFullscreen= to
 false:
@@ -472,7 +529,8 @@ interactive.callInteractively("window-move-to-screen", { args: [win] })
 ** execute()
 
 =execute()= shows the command chooser. Each row shows a command's name, the keys bound to it and
-its description, and typing searches both the names and the descriptions. The built-in command
+its description, and typing searches both the names and the descriptions, as /Searching a chooser/
+describes. The built-in command
 =commands-execute= calls it, and a key is usually bound to that command.
 
 ** get(name)

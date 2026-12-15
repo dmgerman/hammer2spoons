@@ -226,8 +226,9 @@ function ask(options) {
 /**
  * Show a chooser and resolve to the chosen row's `value`, or to CANCEL / SKIP.
  *
- * @param {object} options `placeholder`, `context`, `choices`, `optional`, and `alert`, a
- *        message shown at the chooser's corner once it is open.
+ * @param {object} options `placeholder`, `context`, `choices`, `optional`, `fields`, the
+ *        chooser's fields as choicesFilterCreate() takes them, and `alert`, a message shown at
+ *        the chooser's corner once it is open.
  * @returns {Promise<*>} The selected value.
  */
 function pick(options) {
@@ -237,9 +238,8 @@ function pick(options) {
         for (const choice of options.choices) rows.push(choice)
 
         const chooser = hs.chooser.create()
-        chooser.placeholder = options.placeholder || "Choose"
-        chooser.searchSubText = true
-        chooser.setChoices(rows)
+        chooser.placeholder = placeholderFieldsAdd(options.placeholder || "Choose", options.fields)
+        chooser.setChoices(choicesFilterCreate(rows, { searchSubText: true, fields: options.fields }))
         chooser.onSelect = (item) => {
             promptClosed()
             if (!item) resolve(CANCEL)
@@ -251,6 +251,144 @@ function pick(options) {
         // Only an open chooser has a frame, so the alert is shown after it.
         if (options.alert) alertAtChooser(options.alert, chooser)
     })
+}
+
+// MARK: - Searching a chooser
+//
+// hs.chooser's own search keeps the rows whose text, or subText, contains the whole query as one
+// case-insensitive substring. These functions replace it, through the function form of
+// chooser.setChoices(), which the chooser calls with the query on every keystroke:
+//
+//   1. Each space-separated token of the query is a separate condition, and a row must match
+//      every token.
+//   2. A token is a regular expression, matched ignoring case. A token that is not a valid
+//      expression, such as "(" while it is being typed, is matched as literal text.
+//   3. A token in double quotes is literal text, with JavaScript's string escapes, and may
+//      contain spaces. A quote that is not closed takes the rest of the query.
+//   4. A chooser may declare fields. A token that starts with a field's prefix and a colon, such
+//      as a:chrome, must match that field. Any other token may match the row's text, or its
+//      subText when the chooser searches subText. A prefix the chooser does not declare is part of
+//      an ordinary token, so that https://example.com is not taken for a field.
+//
+// The readme describes these rules under "Searching a chooser".
+
+/**
+ * Decode the escapes of a JavaScript string literal: \n, \t, \r, \b, \f, \v, \0, \xHH, \uHHHH and
+ * \u{H...}. Any other escaped character stands for itself, so \" is " and \\ is \.
+ *
+ * @param {string} text The text between the quotes, escapes included.
+ * @returns {string}
+ */
+function literalUnescape(text) {
+    const simple = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", 0: "\0" }
+    return text.replace(/\\(u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[\s\S])/g, (whole, escape) => {
+        if (escape.startsWith("u{")) return String.fromCodePoint(parseInt(escape.slice(2, -1), 16))
+        if (escape.length > 1) return String.fromCharCode(parseInt(escape.slice(1), 16))
+        return escape in simple ? simple[escape] : escape
+    })
+}
+
+/**
+ * Split a query into tokens.
+ *
+ * @param {string} query What was typed into the chooser.
+ * @param {object} [fields] The chooser's fields, by prefix.
+ * @returns {object[]} `{field, literal, text}` for each token: the prefix of its field or null,
+ *          whether it is literal text, and its text without the prefix and the quotes.
+ */
+function queryTokens(query, fields) {
+    const tokens = []
+    let i = 0
+    while (i < query.length) {
+        if (/\s/.test(query[i])) {
+            i++
+            continue
+        }
+        let field = null
+        const prefix = /^([A-Za-z][A-Za-z0-9]*):/.exec(query.slice(i))
+        if (prefix && fields && Object.prototype.hasOwnProperty.call(fields, prefix[1])) {
+            field = prefix[1]
+            i += prefix[0].length
+        }
+        if (query[i] === '"') {
+            let raw = ""
+            i++
+            while (i < query.length && query[i] !== '"') {
+                // An escaped character, a quote included, is kept with its backslash for
+                // literalUnescape().
+                if (query[i] === "\\" && i + 1 < query.length) {
+                    raw += query[i] + query[i + 1]
+                    i += 2
+                } else {
+                    raw += query[i++]
+                }
+            }
+            i++
+            tokens.push({ field: field, literal: true, text: literalUnescape(raw) })
+        } else {
+            let text = ""
+            while (i < query.length && !/\s/.test(query[i])) text += query[i++]
+            tokens.push({ field: field, literal: false, text: text })
+        }
+    }
+    return tokens
+}
+
+/**
+ * A test of one token against a string, ignoring case.
+ *
+ * @returns {function(string): boolean}
+ */
+function tokenTest(token) {
+    const lowered = token.text.toLowerCase()
+    const literal = (s) => s.toLowerCase().includes(lowered)
+    if (token.literal) return literal
+    try {
+        const expression = new RegExp(token.text, "i")
+        return (s) => expression.test(s)
+    } catch (e) {
+        return literal
+    }
+}
+
+/**
+ * Create the function that chooser.setChoices() takes, which returns the rows matching the query
+ * by the rules at the top of this section.
+ *
+ * @param {object[]|function} rows The chooser's rows, or a function that returns them, called for
+ *        every query, for rows that change while the chooser is open.
+ * @param {object} [options] `searchSubText`, whether a token without a prefix may match a row's
+ *        subText; and `fields`, by prefix, each `{name, text}`, where `name` is shown in the
+ *        placeholder and `text(row)` returns the part of the row its tokens must match.
+ * @returns {function(string): object[]}
+ */
+function choicesFilterCreate(rows, options) {
+    const searchSubText = Boolean(options && options.searchSubText)
+    const fields = (options && options.fields) || {}
+    return (query) => {
+        const all = typeof rows === "function" ? rows() : rows
+        const tests = queryTokens(query || "", fields)
+            .filter((token) => token.text !== "")
+            .map((token) => ({ field: token.field, test: tokenTest(token) }))
+        if (!tests.length) return all
+        return all.filter((row) => tests.every(({ field, test }) => {
+            if (field) return test(String(fields[field].text(row) ?? ""))
+            return test(String(row.text ?? "")) || (searchSubText && row.subText != null && test(String(row.subText)))
+        }))
+    }
+}
+
+/**
+ * The placeholder of a chooser with fields: the fields' prefixes and names follow it, as in
+ * "Window (a: application, t: title)".
+ *
+ * @param {string} placeholder
+ * @param {object} [fields] The chooser's fields, as choicesFilterCreate() takes them.
+ * @returns {string}
+ */
+function placeholderFieldsAdd(placeholder, fields) {
+    const listed = Object.entries(fields || {}).map(([prefix, field]) => `${prefix}: ${field.name}`)
+    return listed.length ? `${placeholder} (${listed.join(", ")})` : placeholder
 }
 
 /**
@@ -574,6 +712,7 @@ const readers = {
          *                that returns them
          *   placeholder  shown in the empty search field; "Choose" without it
          *   empty        the alert shown when there is nothing to choose
+         *   fields       the chooser's fields, as choicesFilterCreate() takes them
          */
         prompted: (context, parameter, snap) => {
             const choices = typeof parameter.choices === "function"
@@ -587,6 +726,7 @@ const readers = {
                 placeholder: parameter.placeholder || "Choose",
                 context: context,
                 optional: parameter.optional,
+                fields: parameter.fields,
                 choices: choices
             })
         }
@@ -956,10 +1096,9 @@ function execute() {
 
     const chooser = hs.chooser.create()
     chooser.placeholder = "M-x"
-    chooser.searchSubText = true
     // The chord goes in `text`, after the name: a row's right-hand column is the chooser's
     // own ⌘-digit hint and cannot be written to, and `subText` belongs to the docstring.
-    chooser.setChoices(commands().map((command) => {
+    chooser.setChoices(choicesFilterCreate(commands().map((command) => {
         const chords = keyLabels(command.name)
         const row = {
             text: chords.length ? `${command.name}   ${chords.join("  ")}` : command.name,
@@ -969,7 +1108,7 @@ function execute() {
         // An empty subText still draws its line, leaving the name off centre in the row.
         if (command.doc) row.subText = command.doc
         return row
-    }))
+    }), { searchSubText: true }))
     chooser.onSelect = (item) => {
         if (!item) {
             promptClosed()
@@ -1387,6 +1526,8 @@ module.exports = {
     readers,
     readerRun,
     interactiveFunctionCreate,
+    choicesFilterCreate,
+    placeholderFieldsAdd,
     describe,
     define,
     commands,

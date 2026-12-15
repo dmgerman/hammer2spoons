@@ -305,7 +305,8 @@ module.exports = [
                         const value = target[property]
                         if (typeof value !== "function") return value
                         return (...args) => {
-                            if (property === "setChoices") rows.push(...args[0])
+                            // The rows are given as a function of the query; "" returns them all.
+                            if (property === "setChoices") rows.push(...(typeof args[0] === "function" ? args[0]("") : args[0]))
                             const result = value.apply(target, args)
                             return result === target ? proxy : result
                         }
@@ -332,6 +333,21 @@ module.exports = [
             const started = Date.now()
             while (!ran && Date.now() - started < 3000) await t.wait(0.05)
             t.assert.ok(ran, "typing a word of the description did not find the command")
+        }
+    },
+    {
+        name: "execute()'s chooser finds a command by two tokens, one from its name and one from its description, in any order",
+        run: async (t) => {
+            let ran = false
+            t.spoon.define({ name: "test-execute-tokens", doc: "a description with quodlibetic", fn: () => { ran = true } })
+            t.spoon.execute()
+            await promptOpenWait(t)
+            await chooserType(t, "quodlibetic tokens$")
+            await t.wait(0.4)
+            chooserKey(t, "return")
+            const started = Date.now()
+            while (!ran && Date.now() - started < 3000) await t.wait(0.05)
+            t.assert.ok(ran, "the command was not found by two tokens")
         }
     },
     {

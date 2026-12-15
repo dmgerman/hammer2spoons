@@ -7,9 +7,10 @@
 // modal, but timers still run while one is open (measured on 2026-11-23), so a timer set before
 // a dialog opens answers it, and cancels it with Escape.
 
-// Records every chooser created until the test ends: {rows, placeholder}. The chooser is
+// Records every chooser created until the test ends: {rows, filter, placeholder}. The chooser is
 // returned inside a Proxy that records setChoices() and the placeholder, and passes every call
-// and assignment on to the real chooser.
+// and assignment on to the real chooser. The choosers are given a function, which returns the
+// rows matching a query: it is recorded as `filter`, and `rows` are the rows of an empty query.
 // A synthetic F-key press reaches a hotkey only with fn, which a real F-key carries: on
 // 2026-11-25 ctrl-alt-shift-f17 sent without it ran nothing. fn is added to F-keys only.
 const withFn = (mods, key) => (/^f\d+$/.test(key) ? [...mods, "fn"] : mods)
@@ -21,14 +22,17 @@ function choosersCapture(t) {
     const choosers = []
     hs.chooser.create = function () {
         const real = original.apply(hs.chooser, arguments)
-        const record = { rows: [], placeholder: null, chooser: real }
+        const record = { rows: [], filter: null, placeholder: null, chooser: real }
         choosers.push(record)
         const proxy = new Proxy(real, {
             get(target, property) {
                 const value = target[property]
                 if (typeof value !== "function") return value
                 return (...args) => {
-                    if (property === "setChoices") record.rows = args[0]
+                    if (property === "setChoices") {
+                        record.filter = typeof args[0] === "function" ? args[0] : null
+                        record.rows = record.filter ? record.filter("") : args[0]
+                    }
                     const result = value.apply(target, args)
                     return result === target ? proxy : result
                 }
@@ -444,6 +448,49 @@ module.exports = [
             t.assert.equal(await reading, 2, "the value")
             t.assert.equal(choosers[0].rows.length, 2, "the rows")
             t.assert.equal(choosers[0].placeholder, "Pick one", "the placeholder")
+        }
+    },
+    {
+        name: "typing two tokens in a reader's chooser selects the row that matches both, in any order",
+        run: async (t) => {
+            const choices = [
+                { text: "alpha zq one", value: 1 },
+                { text: "beta zq two", value: 2 },
+                { text: "two alpha qz", value: 3 }
+            ]
+            const reading = run(t, t.spoon.readers.choice.prompted, { choices })
+            await chooserAnswer(t, "two zq")
+            t.assert.equal(await reading, 2, "the value")
+        }
+    },
+    {
+        name: "a reader's chooser matches a regular expression and a quoted literal",
+        run: async (t) => {
+            const choosers = choosersCapture(t)
+            const choices = [{ text: "alpha zq", value: 1 }, { text: "zq alpha", value: 2 }]
+            const reading = run(t, t.spoon.readers.choice.prompted, { choices })
+            await chooserAnswer(t, "^zq")
+            t.assert.equal(await reading, 2, "the value chosen with ^zq")
+            const filter = choosers[0].filter
+            t.assert.ok(filter, "the chooser was given a function")
+            t.assert.equal(filter('"alpha zq"').map((r) => r.value).join(","), "1", "the quoted literal")
+            t.assert.equal(filter('"^zq"').length, 0, "a quoted ^ is a character")
+        }
+    },
+    {
+        name: "choice.prompted with fields lists them in the placeholder and limits a prefixed token to its field",
+        run: async (t) => {
+            const choosers = choosersCapture(t)
+            const choices = [
+                { text: "first zq", subText: "kind one", kind: "one", value: 1 },
+                { text: "second zq one", subText: "kind two", kind: "two", value: 2 }
+            ]
+            const fields = { k: { name: "kind", text: (row) => row.kind } }
+            const reading = run(t, t.spoon.readers.choice.prompted, { choices, fields, placeholder: "Pick" })
+            await chooserAnswer(t, "k:one")
+            t.assert.equal(await reading, 1, "the value chosen with k:one")
+            t.assert.equal(choosers[0].placeholder, "Pick (k: kind)", "the placeholder")
+            t.assert.equal(choosers[0].filter("one").length, 2, "one without a prefix matches both rows")
         }
     },
     {

@@ -41,7 +41,8 @@ async function chooserRows(t, path) {
                 const value = target[property]
                 if (typeof value !== "function") return value
                 return (...args) => {
-                    if (property === "setChoices") recorded.rows = args[0]
+                    // hs_interactive-gt gives the rows as a function of the query; "" returns them all.
+                    if (property === "setChoices") recorded.rows = typeof args[0] === "function" ? args[0]("") : args[0]
                     const result = value.apply(target, args)
                     return result === target ? proxy : result
                 }
