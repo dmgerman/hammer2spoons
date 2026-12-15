@@ -158,9 +158,13 @@ const tests = [
             await t.wait(0.3)
             const byHand = within(a, 0.2, 0.2, 0.25, 0.3)
             await t.frameSet(window, byHand)
+            // The window is placed on whole points, so its frame can differ from byHand. The
+            // Spoon scales the frame the window has, and a point of difference grows on a larger
+            // screen.
+            const onA = copy(window.frame)
             t.spoon.windowToScreenMove(b, window)
             await t.wait(0.3)
-            t.assert.frameEqual(window.frame, proportional(byHand, a, b))
+            t.assert.frameEqual(window.frame, proportional(onA, a, b))
         }
     },
     {
