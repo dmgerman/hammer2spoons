@@ -771,14 +771,16 @@ function chooseFrom(all, placeholder, windowless = [], choose = focusWindowById)
     const own = hs.chooser.create()
     chooser = own
     own.placeholder = placeholder || "Window"
-    own.searchSubText = true
     own.visibleRows = config.rowsToDisplay
     own.width = chooserWidth()
     for (const name of ["textSize", "subTextSize", "querySize"]) {
         if (config[name] !== null && config[name] !== undefined) own[name] = config[name]
     }
 
-    own.setChoices(choicesFor(records, windowless))
+    // hs_interactive-gt's search: tokens that must all match, each a regular expression or a
+    // quoted literal, in the title or the line beneath it.
+    own.setChoices(spoonRequired("hs_interactive-gt").choicesFilterCreate(choicesFor(records, windowless),
+        { searchSubText: true }))
 
     // onShow and onHide act only while their chooser is the current one, so that a chooser
     // closed by a newer one does not end the newer one's session.
@@ -1507,7 +1509,12 @@ function bindHotkeys(mapping) {
 function start() {
     // All four are required. Checked here, so that a missing one is reported when the Spoon
     // starts rather than the first time it is needed.
-    spoonRequired("hs_interactive-gt")
+    const interactive = spoonRequired("hs_interactive-gt")
+    // The chooser's search is hs_interactive-gt's, from version 0.6.0.
+    if (typeof interactive.choicesFilterCreate !== "function") {
+        throw new Error(`${SPOON_NAME} needs hs_interactive-gt 0.6.0 or later, for the search in its chooser. ` +
+            `See ${DOCUMENTATION}/hs_interactive-gt.spoon2`)
+    }
     spoonRequired("hs_window-gt")
     spoonRequired("hs_menu-gt")
     filterStart()

@@ -105,6 +105,9 @@ module.exports = [
     {
         name: "typing part of a title narrows the rows, and Return focuses the selected window",
         run: async (t) => {
+            // Titles are typed in quotes in these tests, so that they are matched as one literal
+            // text: unquoted, each word is a separate token, and the window's number is also a
+            // substring of the run id that every test window's title contains.
             const [a, b, c] = await t.windowsOpen(3)
             await focus(t, a)
             await focus(t, b)
@@ -112,7 +115,7 @@ module.exports = [
             const chooser = open(t, () => t.spoon.windowSelect())
             await openWait(t, chooser)
             // a is the second row; typing its title leaves it alone.
-            await type(t, chooser, a.title)
+            await type(t, chooser, `"${a.title}"`)
             await key(t, chooser, [], "return")
             t.assert.equal(focusedId(), a.id, "the focused window")
             t.assert.ok(!interactive().promptIsOpen(), "a prompt is still reported open")
@@ -133,7 +136,7 @@ module.exports = [
             const chooser = open(t, () => t.spoon.windowSelect())
             await openWait(t, chooser)
             await t.windowClose(a)
-            await type(t, chooser, title)
+            await type(t, chooser, `"${title}"`)
             await key(t, chooser, [], "return")
             t.assert.ok(alerts.includes("The window is no longer open"), `alerts: ${alerts.join(" | ") || "none"}`)
             t.assert.ok(!interactive().promptIsOpen(), "a prompt is still reported open")
@@ -154,6 +157,23 @@ module.exports = [
         }
     },
     {
+        name: "two tokens, the application's name and a quoted title, find the one window that matches both",
+        run: async (t) => {
+            onlyTestWindows(t)
+            const [a, b, c] = await t.windowsOpen(3)
+            await focus(t, a)
+            await focus(t, b)
+            await focus(t, c)
+            const chooser = open(t, () => t.spoon.windowSelect())
+            await openWait(t, chooser)
+            // b is the first row; the two tokens leave only a, whose title is in quotes so that
+            // it is matched as literal text.
+            await type(t, chooser, `osascript "${a.title}"`)
+            await key(t, chooser, [], "return")
+            t.assert.equal(focusedId(), a.id, "the focused window")
+        }
+    },
+    {
         name: "choosing a minimized window brings it back and focuses it",
         run: async (t) => {
             const [a, b] = await t.windowsOpen(2)
@@ -163,7 +183,7 @@ module.exports = [
             await t.wait(1)
             const chooser = open(t, () => t.spoon.windowSelect())
             await openWait(t, chooser)
-            await type(t, chooser, a.title)
+            await type(t, chooser, `"${a.title}"`)
             await key(t, chooser, [], "return")
             await t.wait(1)
             t.assert.ok(!a.isMinimized, "the window is still minimized")

@@ -1,6 +1,6 @@
 // Tests of the statements of the readme that the other files do not cover, found by reading the
-// readme as a whole against the tests: the settings' defaults, matching the typed text as a
-// whole, leaving out windows that are not standard, a thumbnail not being enlarged, and
+// readme as a whole against the tests: the settings' defaults, matching typed tokens in either
+// line of a row, leaving out windows that are not standard, a thumbnail not being enlarged, and
 // windowPreviousSelect() reaching a minimized window.
 
 const { choosersCapture, open, openWait, type, key, focus, focusedId, testRows, previousGuard } = require("./chooser.js")
@@ -30,18 +30,19 @@ module.exports = [
         }
     },
     {
-        name: "the typed text is matched as a whole: two words found separately find nothing together",
+        name: "two tokens found in different lines, the title and the application beneath it, find the row together",
         run: async (t) => {
             const [a, b] = await t.windowsOpen(2)
             await focus(t, a)
             await focus(t, b)
             const chooser = open(t, () => t.spoon.windowSelect())
             await openWait(t, chooser)
-            await type(t, chooser, a.title)
+            await type(t, chooser, `"${a.title}"`)
             t.assert.equal(selectedId(chooser), a.id, "the row selected for the title alone")
-            // The title is in the row's text and "osascript" in the line beneath it.
+            // The title is in the row's text and "osascript" in the line beneath it; each token
+            // may match either line, so the row is still listed.
             await type(t, chooser, " osascript")
-            t.assert.equal(selectedId(chooser), null, "a row is still listed for the title and the application together")
+            t.assert.equal(selectedId(chooser), a.id, "the row selected for the title and the application together")
             await key(t, chooser, [], "escape")
             t.assert.equal(focusedId(), b.id, "the focused window")
         }

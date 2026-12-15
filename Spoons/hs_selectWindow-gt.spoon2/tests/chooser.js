@@ -28,7 +28,9 @@ function choosersCapture(t) {
                 const value = target[property]
                 if (typeof value !== "function") return value
                 return (...args) => {
-                    if (property === "setChoices") record.rows = args[0]
+                    // The rows are given as a function of the query, from hs_interactive-gt's
+                    // choicesFilterCreate(); "" returns them all.
+                    if (property === "setChoices") record.rows = typeof args[0] === "function" ? args[0]("") : args[0]
                     const result = value.apply(target, args)
                     return result === target ? proxy : result
                 }

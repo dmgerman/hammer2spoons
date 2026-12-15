@@ -172,7 +172,7 @@ module.exports = [
             const chooser = open(t, () => t.spoon.windowToCurrentSpaceSelect())
             await openWait(t, chooser)
             t.assert.equal(choosers[choosers.length - 1].placeholder, "Window to bring here", "the prompt")
-            await type(t, chooser, away.title)
+            await type(t, chooser, `"${away.title}"`)
             await key(t, chooser, [], "return")
             const started = Date.now()
             while (!isOn(away, current) && Date.now() - started < 5000) await t.wait(0.1)
@@ -193,7 +193,7 @@ module.exports = [
             const bring = async (window, what) => {
                 const chooser = open(t, () => t.spoon.windowToCurrentSpaceSelect())
                 await openWait(t, chooser)
-                await type(t, chooser, window.title)
+                await type(t, chooser, `"${window.title}"`)
                 await key(t, chooser, [], "return")
                 const started = Date.now()
                 while (focusedId() !== window.id && Date.now() - started < 5000) await t.wait(0.1)
@@ -236,7 +236,7 @@ module.exports = [
 
             let chooser = open(t, () => t.spoon.windowToCurrentSpaceSelect())
             await openWait(t, chooser)
-            await type(t, chooser, full.title)
+            await type(t, chooser, `"${full.title}"`)
             await key(t, chooser, [], "return")
             await t.wait(0.5)
             t.assert.ok(alerts.some((a) => a.includes("fullscreen")), `alerts: ${alerts.join(" | ")}`)
@@ -244,7 +244,7 @@ module.exports = [
 
             chooser = open(t, () => t.spoon.windowToCurrentSpaceSelect())
             await openWait(t, chooser)
-            await type(t, chooser, gone.title)
+            await type(t, chooser, `"${gone.title}"`)
             await t.windowClose(gone)
             await key(t, chooser, [], "return")
             await t.wait(0.5)
