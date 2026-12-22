@@ -32,8 +32,9 @@
 // The Hammerspoon 1 Spoon's bindings that narrow by workspace, or move a window between
 // workspaces, are ported with Hammerspoon 2's Spaces functions (HSScreen.spaces,
 // HSWindow.spaces): windowSelect(), applicationWindowSelect() and windowPreviousSelect() take
-// { currentSpace: true }, and windowToCurrentSpaceSelect() brings a window to the current
-// Space. The readme lists them under "Coming from Hammerspoon 1".
+// { currentSpace: true }. windowToCurrentSpaceSelect() brought a window to the current Space
+// until Hammerspoon 2 removed window.moveToSpace(), and now shows an alert that it no longer
+// works. The readme lists them under "Coming from Hammerspoon 1".
 
 // MARK: - User-configurable settings
 
@@ -1033,56 +1034,21 @@ function applicationWindowSelect(application, options) {
     return chooseFrom(records, name)
 }
 
+const WINDOW_TO_CURRENT_SPACE_UNSUPPORTED =
+    "Bring here no longer works: Hammerspoon 2 no longer supports moving windows between Spaces"
+
 /**
- * Choose a window, bring it to the current Space and to the screen that has the focus, and focus
- * it. The chooser lists every window, as windowSelect() does, without the applications.
+ * Show an alert that bringing a window to the current Space no longer works. It brought a window
+ * to the current Space with window.moveToSpace(), which Hammerspoon 2 removed in 1.0.0 Beta 10
+ * (#633) because macOS 27.3 no longer lets one application move another's windows between
+ * Spaces. The function is kept, with its key and menu option, so that bindings to it still load.
+ *
+ * @returns {boolean} false, since no window is brought.
  */
 function windowToCurrentSpaceSelect() {
-    const here = hs.window.focusedWindow()
-    const screen = here && here.screen ? here.screen : hs.screen.main()
-    const space = currentSpace()
-    return chooseFrom(allRecords(), "Window to bring here", [], (id) => {
-        windowToCurrentSpaceBring(id, screen, space)
-    })
+    hs.ui.alert(WINDOW_TO_CURRENT_SPACE_UNSUPPORTED).duration(3).show()
+    return false
 }
-
-/**
- * Bring a window to a Space and a screen, and focus it, as the Hammerspoon 1 Spoon's
- * all_windows_move_to_current_workspace did. A minimized window is restored. hs_window-gt moves
- * the window between screens, keeping its place within the screen.
- *
- * A window in fullscreen is refused, with an alert: it has a Space of its own, and Hammerspoon 1
- * took it out of fullscreen first. The user decided on 2026-11-24 to refuse it for the time being.
- *
- * @returns {Promise<boolean>} Whether the window was brought and focused.
- */
-async function windowToCurrentSpaceBring(id, screen, space) {
-    const window = sessionWindows.get(id) || switchable().find((w) => w.id === id)
-    // A window that closed while the chooser was open can still be in hs.windowfilter's list
-    // for a moment, so it is looked up again: hs.window.forID() returns null for a window that
-    // has closed. It does return a window whose element is gone, hence elementAlive().
-    if (!window || !hs.window.forID(window.id) || !elementAlive(window)) {
-        hs.ui.alert("The window is no longer open").duration(3).show()
-        return false
-    }
-    if (window.isFullscreen) {
-        hs.ui.alert("The window is in fullscreen, and cannot be brought here").duration(3).show()
-        return false
-    }
-    try {
-        if (window.isMinimized) window.unminimize()
-        if (space && !onSpace(window, space.id)) await window.moveToSpace(space)
-        const windowScreen = window.screen
-        if (screen && windowScreen && windowScreen.id !== screen.id) {
-            await spoonRequired("hs_window-gt").windowToScreenMove(screen, window)
-        }
-    } catch (e) {
-        hs.ui.alert(`Could not bring the window here: ${e && e.message ? e.message : e}`).duration(3).show()
-        return false
-    }
-    return spoonRequired("hs_window-gt").windowFocus(window)
-}
-
 
 /**
  * Choose from the most recently used window of each application, followed by the running

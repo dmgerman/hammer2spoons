@@ -237,14 +237,11 @@ follow, as in =windowSelect()=.
 
 ** windowToCurrentSpaceSelect()
 
-=windowToCurrentSpaceSelect()= opens a chooser of every window except the focused one, as
-=windowSelect()= does but without the applications that have no windows. The window chosen is
-brought to the current Space and to the screen that has the focus, and focused. A minimized
-window is restored first. hs_window-gt moves the window between screens, keeping its place within
-the screen.
-
-A window in fullscreen is not brought, and an alert says so, because it has a Space of its own.
-An alert also says so when the chosen window has closed while the chooser was open.
+=windowToCurrentSpaceSelect()= no longer works, and shows an alert that says so. It brought a
+chosen window to the current Space with the window's =moveToSpace()=, which Hammerspoon 2 removed
+in 1.0.0 Beta 10 (#633), because macOS 27.3 no longer lets one application move another
+application's windows between Spaces. The function, its key in =bindHotkeys()= and its option
+/Bring here/ in the menu are kept, so that a configuration that binds them still loads.
 
 ** windowPreviousSelect()
 
@@ -455,7 +452,7 @@ The following table gives the function that replaces each binding of the Hammers
 | =app_windows_ws=         | =applicationWindowSelect(undefined, { currentSpace: true })= |
 | =previous_window_ws=     | =windowPreviousSelect({ currentSpace: true })= |
 | =previous_app_window_ws= | =applicationWindowPreviousSelect({ currentSpace: true })= |
-| =all_windows_move_to_current_workspace= | =windowToCurrentSpaceSelect()=, which refuses a window in fullscreen |
+| =all_windows_move_to_current_workspace= | =windowToCurrentSpaceSelect()=, which no longer works |
 
 Its functions for other scripts are named differently, and take a RegExp or a string where they
 took a Lua pattern:
